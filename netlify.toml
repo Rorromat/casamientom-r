@@ -1,3 +1,14 @@
 # Sitio estático: no hay build, se publica la raíz del repo
 [build]
   publish = "."
+  functions = "netlify/functions"
+
+[functions]
+  included_files = ["mcp/**"]
+
+# Acceso MCP para IAs: https://TU-SITIO/mcp?key=...
+[[redirects]]
+  from = "/mcp"
+  to = "/.netlify/functions/mcp"
+  status = 200
+  force = true
