@@ -25,6 +25,8 @@
 <script defer src="vendor/firebase-app-compat.js"></script>
 <script defer src="vendor/firebase-auth-compat.js"></script>
 <script defer src="vendor/firebase-firestore-compat.js"></script>
+<link rel="stylesheet" href="rsvp.css">
+<script defer src="rsvp.js"></script>
 <meta name="theme-color" content="#f6efe4">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -906,16 +908,29 @@ iniciarIntro();
 <section class="screen" id="s-invitados">
   <div class="seg" id="segInvView" style="margin-bottom:16px">
     <button data-iv="fiesta" class="on">Fiesta</button>
+    <button data-iv="confirmaciones">Confirmaciones</button>
     <button data-iv="civil">Civil</button>
   </div>
 
-  <div id="invFiesta">
-  <div class="grid2" style="margin-bottom:16px">
-    <div class="tile"><div class="v" id="iTot">—</div><div class="l">Invitados</div><div class="s" id="iSub">—</div></div>
-    <div class="tile gold"><div class="v" id="iEnv">—</div><div class="l">Save the date</div><div class="s" id="iEnvSub">—</div>
-      <div class="meter"><i id="iMeter" style="width:0%"></i></div></div>
+  <div id="invRespuestas" hidden>
+    <div id="myr-ingreso" class="card pad">
+      <h2 class="t-title">Confirmaciones</h2>
+      <p id="myr-info" role="status">Verificando la sesión…</p>
+      <button class="btn block" type="button" id="myr-google" hidden>Continuar con Google</button>
+    </div>
+    <div id="myr-panel" hidden></div>
   </div>
-
+  <div id="invFiesta">
+    <div id="miAsistencia" class="card">
+      <div class="myr-total"><b><span id="iTot">—</span> invitados</b><span id="iSub"></span></div>
+      <div class="myr-cuentas">
+        <button data-asiste="yes"><b id="iFinal">—</b>Confirmados</button>
+        <button data-asiste="no"><b id="iNo">—</b>No asisten</button>
+        <button data-asiste="wait"><b id="iFaltan">—</b>Pendientes</button>
+      </div>
+      <div id="iAyuda" class="myr-ayuda"></div>
+      <div class="myr-sobres"><span>Save the date</span><span class="meter"><i id="iMeter"></i></span><b id="iEnv">—</b><span id="iEnvSub"></span></div>
+    </div>
   <div class="seg" id="segInv" style="margin-bottom:12px">
     <button data-i="todos" class="on">Todos</button>
     <button data-i="ro">De Ro</button>
@@ -926,7 +941,14 @@ iniciarIntro();
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input class="inp" id="qInv" type="search" placeholder="Buscar invitado" enterkeyhint="search">
   </div>
-  <div class="chips" id="grupoChips" style="margin-bottom:14px"></div>
+  <label class="myr-filtro">Asistencia
+      <select class="inp" id="fAsiste" disabled>
+        <option value="all">Todos</option><option value="yes">Confirmados</option>
+        <option value="no">No asisten</option><option value="wait">Pendientes</option>
+        <option value="verbal">Solo de palabra</option><option value="review">Revisar vínculo</option>
+      </select>
+    </label>
+    <div class="chips" id="grupoChips" style="margin-bottom:14px"></div>
   <div class="list" id="listInv"></div>
   </div>
 
@@ -1141,6 +1163,7 @@ function fbInit(){
   }
   FB.auth.onAuthStateChanged(function(u){
     FB.user=u;
+    if(window.RsvpApp)RsvpApp.sesion(u);
     if(u){escuchar()}
     else{dejarDeEscuchar();setSync('err','Sin sesión');if(!SHEET_OPEN)openLogin()}
   });
@@ -1154,6 +1177,7 @@ function escuchar(){
     FB.unsub.push(FB.db.collection(c).onSnapshot(function(snap){
       var arr=[];
       snap.forEach(function(d){var o=d.data();if(c==='config')o.id=decodeURIComponent(d.id);arr.push(o)});
+      if(c==='invitados'&&window.RsvpApp)RsvpApp.padron(snap);
       recibir(c,arr);
     },function(e){
       if(e&&e.code==='permission-denied'){setSync('err','Sin permiso');toast('Esta cuenta no tiene acceso a los datos de la boda')}
@@ -1274,12 +1298,14 @@ function errAuth(e){
 function openLogin(){
   if(!FB.auth){toast('Sin conexión. Probá de nuevo con señal');return}
   sheet('Entrar',
-    '<p style="margin:0 0 16px;color:var(--text-body)">Entrá con tu mail y contraseña para que todo lo que carguen se vea al instante en el celular del otro. Se hace una sola vez en cada celular.</p>'+
+    '<p style="margin:0 0 16px;color:var(--text-body)">Con Google también podés revisar las respuestas de la invitación.</p>'+
+    '<button class="btn block" id="accesoGoogle" type="button">Entrar con Google</button><p class="myr-otro">O usá tu mail y contraseña</p>'+
     F('Mail','l_mail',CFG.mail||'','email','tu@gmail.com')+
     F('Contraseña','l_pass','','password')+
     '<button class="btn ghost block sm" id="l_olvido">Me olvidé la contraseña</button>',
     '<button class="btn ghost" data-close>Después</button><button class="btn" id="l_ok">Entrar</button>');
   var m=document.getElementById('l_mail'),p=document.getElementById('l_pass');
+  document.getElementById('accesoGoogle').onclick=function(){if(window.RsvpApp)RsvpApp.google(this)};
   m.setAttribute('autocomplete','username');p.setAttribute('autocomplete','current-password');
   function entrar(){
     var mail=m.value.trim().toLowerCase();
@@ -1385,9 +1411,9 @@ function rPlata(){
           conSaldo:c.filter(function(p){return toARS(p.total,p.moneda)-toARS(p.pagado,p.moneda)>0}).length};
 }
 function rInv(){
-  var g=list('invitados');
+  var g=list('invitados'),final=window.RsvpApp?RsvpApp.totales(g):{si:null};
   return {total:g.length,env:g.filter(function(x){return x.enviado}).length,
-          conf:g.filter(function(x){return x.confirmado}).length,
+          conf:final.si,final:final,
           ro:g.filter(function(x){return x.origen==='Ro'}).length,
           mi:g.filter(function(x){return x.origen==='Mi'}).length};
 }
@@ -1500,7 +1526,9 @@ function renderInicio(){
   document.getElementById('tiles').innerHTML=
     tile(short(m.pag),'Pagado',m.pct.toFixed(0)+'% de '+short(m.tot),'gold',m.pct)+
     tile(short(m.saldo),'Falta pagar',m.conSaldo+(m.conSaldo===1?' ítem con saldo':' ítems con saldo'))+
-    tile(i.conf+'<small> / '+i.total+'</small>','Confirmados','vienen a la fiesta','',i.total?i.conf/i.total*100:0)+
+    '<button type="button" class="tile" id="irRespuestas" aria-label="Confirmaciones de la invitación">'+
+      '<span class="v">'+(i.conf==null?'—':i.conf)+'<small> / '+i.total+'</small></span><span class="l">Confirmados</span>'+
+      '<span class="s" id="myr-inicio">'+esc(i.final.info||'Ver respuestas')+'</span><span class="acceso-img" aria-hidden="true">'+IC('mail',19)+'</span></button>'+
     tile(k.pend,'Tareas abiertas',(k.es.t-k.es.d)+' son esenciales');
 
   var hoy=isoHoy();
@@ -1532,7 +1560,7 @@ function renderInicio(){
   /* Save the date como sobre: estampilla de París + matasellos con lo enviado */
   var falta=i.total-i.env;
   var sinRo=list('invitados').filter(function(g){return !g.enviado&&g.origen==='Ro'}).length,sinMi=falta-sinRo;
-  var lado=!falta?(i.conf+' ya confirmaron ♡'):sinRo>sinMi*1.5?'casi todos del lado de Ro':sinMi>sinRo*1.5?'casi todos del lado de Mili':'repartidos entre los dos';
+  var lado=!falta?('Save the date completo'):sinRo>sinMi*1.5?'casi todos del lado de Ro':sinMi>sinRo*1.5?'casi todos del lado de Mili':'repartidos entre los dos';
   document.getElementById('stdCard').innerHTML='<div class="std">'+
     stampHTML('foto-candado.jpg','París','27',-2,'40% 66%',96)+
     pmark('ENVIADOS',String(i.env),'DE '+i.total,'ink',84,-12)+
@@ -1591,7 +1619,7 @@ function rsvpBtn(g,campo,top,label){
 function sobreBtn(g){
   return '<button class="ib '+(g.enviado?'on':'')+'" data-tog="enviado" data-id="'+g.id+'" aria-pressed="'+!!g.enviado+'" aria-label="Save the date enviado" title="Save the date">'+IC('mail',18)+'</button>';
 }
-function estadoInv(g){return g.confirmado?'confirmó ✦':g.enviado?'sobre enviado':'sin enviar'}
+function estadoInv(g){return g.enviado?'sobre enviado':'sin enviar'}
 function renderCivil(){
   var arr=list('invitados').filter(function(g){return g.civil});
   var conf=arr.filter(function(g){return g.civilConf}).length;
@@ -1610,19 +1638,24 @@ function renderCivil(){
   }).join('')||emptyBox('Nadie en la lista del civil','Tocá "Elegir del listado" para marcar quiénes van.');
 }
 function renderInv(){
+  document.getElementById('invRespuestas').hidden=INV_VIEW!=='confirmaciones';
+  document.getElementById('fab').hidden=INV_VIEW==='confirmaciones';
+  if(window.RsvpApp)RsvpApp.vista();
   document.getElementById('invFiesta').hidden=INV_VIEW!=='fiesta';
   document.getElementById('invCivil').hidden=INV_VIEW!=='civil';
+  if(INV_VIEW==='confirmaciones')return;
   renderCivil();
   var i=rInv();
   document.getElementById('iTot').textContent=i.total;
   document.getElementById('iSub').textContent=i.ro+' de Ro · '+i.mi+' de Mili';
   document.getElementById('iEnv').textContent=i.env;
-  document.getElementById('iEnvSub').textContent='faltan '+(i.total-i.env)+' · '+i.conf+' confirmados';
+  document.getElementById('iEnvSub').textContent=i.env===i.total?'completo':(i.total-i.env===1?'falta 1':'faltan '+(i.total-i.env));
+  if(window.RsvpApp)RsvpApp.lista(i.final);
   document.getElementById('iMeter').style.width=(i.total?i.env/i.total*100:0).toFixed(1)+'%';
 
   var gr={};list('invitados').forEach(function(g){var k=g.grupo||'Sin grupo';gr[k]=(gr[k]||0)+1});
   document.getElementById('grupoChips').innerHTML=
-    '<button class="chip '+(fGrupo===''?'on':'')+'" data-grupo="">Todos</button>'+
+    '<button class="chip '+(fGrupo===''?'on':'')+'" data-grupo="">Todos los grupos</button>'+
     Object.keys(gr).sort().map(function(g){
       return '<button class="chip '+(fGrupo===g?'on':'')+'" data-grupo="'+esc(g)+'">'+esc(g)+' <b>'+gr[g]+'</b></button>';
     }).join('');
@@ -1632,6 +1665,7 @@ function renderInv(){
     if(fInv==='ro'&&g.origen!=='Ro')return false;
     if(fInv==='mi'&&g.origen!=='Mi')return false;
     if(fInv==='falta'&&g.enviado)return false;
+    if(window.RsvpApp&&!RsvpApp.filtrar(g))return false;
     if(fGrupo&&(g.grupo||'Sin grupo')!==fGrupo)return false;
     if(q&&(g.nombre+' '+g.grupo).toLowerCase().indexOf(q)<0)return false;
     return true;
@@ -1642,7 +1676,8 @@ function renderInv(){
       '<button class="main" data-edit="invitados" data-id="'+g.id+'">'+
         '<span class="nm">'+nombre(g.nombre)+'</span>'+
         '<span class="sb">'+esc(g.grupo||'Sin grupo')+' · '+estadoInv(g)+'</span>'+
-      '</button>'+sobreBtn(g)+rsvpBtn(g,'confirmado','RSVP','Confirmó que viene')+'</div>';
+      (window.RsvpApp?RsvpApp.estado(g):'')+
+      '</button>'+sobreBtn(g)+(window.RsvpApp?RsvpApp.sello(g):'')+'</div>';
   }).join('');
   POP=null;
   document.getElementById('listInv').innerHTML = h ||
@@ -1699,7 +1734,8 @@ function renderTl(){
   });
   var hs=arr.map(function(t){return horaTxt(t.hora)}).filter(Boolean);
   document.getElementById('tlRango').textContent=hs.length?hs[0]+' → '+hs[hs.length-1]:'Cronograma';
-  document.getElementById('diaInv').textContent=list('invitados').length+' invitados en la lista';
+  var invitadosDia=rInv();
+  document.getElementById('diaInv').textContent=invitadosDia.conf==null?invitadosDia.total+' invitados en la lista':invitadosDia.conf+(invitadosDia.conf===1?' confirmado de ':' confirmados de ')+invitadosDia.total+(invitadosDia.total===1?' invitado':' invitados');
   document.getElementById('diaInvSb').textContent='Catering y barra cotizados sobre '+cfg('invitadosBase','200');
   /* El momento de la novia va resaltado en vino: es el centro del día */
   var hl=null;arr.some(function(t){if(/novia/i.test(t.actividad||'')){hl=t.id;return true}});
@@ -2059,9 +2095,10 @@ function editInv(id){
       '<div class="f"><label for="e_gr">Grupo</label><input class="inp" id="e_gr" list="dlG" value="'+esc(g.grupo)+'">'+
       '<datalist id="dlG">'+Object.keys(gr).sort().map(function(x){return '<option value="'+esc(x)+'">'}).join('')+'</datalist></div></div>'+
     TA('Nota','e_nt',g.nota)+
-    '<div class="f"><label>Fiesta</label><div class="opts">'+
+    '<div id="myr-ficha" data-persona="'+esc(g.id)+'">'+(window.RsvpApp?RsvpApp.ficha(g):'')+'</div>'+
+    '<div class="f"><label>Save the date y aviso de palabra</label><div class="opts">'+
       '<button class="opt '+(g.enviado?'on':'')+'" id="e_e">'+IC('mail',16)+'<span>'+(g.enviado?'Sobre enviado':'Sin enviar')+'</span></button>'+
-      '<button class="opt v '+(g.confirmado?'on':'')+'" id="e_cf">'+IC('heart',16)+'<span>'+(g.confirmado?'Confirmó':'Sin confirmar')+'</span></button></div></div>'+
+      '<button class="opt v '+(g.confirmado?'on':'')+'" id="e_cf">'+IC('heart',16)+'<span>'+(g.confirmado?'Sí de palabra':'Sin aviso verbal')+'</span></button></div></div>'+
     '<div class="f"><label>Civil</label><div class="opts">'+
       '<button class="opt '+(g.civil?'on':'')+'" id="e_cv">'+IC(g.civil?'tick':'x',16)+'<span>'+(g.civil?'Invitado':'No va')+'</span></button>'+
       '<button class="opt v '+(g.civilConf?'on':'')+'" id="e_cvc"'+(g.civil?'':' disabled style="opacity:.4"')+'>'+IC('heart',16)+'<span>'+(g.civilConf?'Viene':'Sin confirmar')+'</span></button></div></div>'+
@@ -2070,8 +2107,8 @@ function editInv(id){
 
   var env=g.enviado,cf=g.confirmado,cv=!!g.civil,cvc=!!g.civilConf;
   function pinta(id,on,si,no){var b=document.getElementById(id);b.classList.toggle('on',on);b.querySelector('span').textContent=on?si:no}
-  document.getElementById('e_e').onclick=function(){env=!env;if(!env){cf=false;pinta('e_cf',cf,'Confirmó','Sin confirmar')}pinta('e_e',env,'Sobre enviado','Sin enviar')};
-  document.getElementById('e_cf').onclick=function(){cf=!cf;if(cf){env=true;pinta('e_e',env,'Sobre enviado','Sin enviar')}pinta('e_cf',cf,'Confirmó','Sin confirmar')};
+  document.getElementById('e_e').onclick=function(){env=!env;pinta('e_e',env,'Sobre enviado','Sin enviar')};
+  document.getElementById('e_cf').onclick=function(){cf=!cf;pinta('e_cf',cf,'Sí de palabra','Sin aviso verbal')};
   document.getElementById('e_cv').onclick=function(){
     cv=!cv;if(!cv)cvc=false;
     pinta('e_cv',cv,'Invitado','No va');pinta('e_cvc',cvc,'Viene','Sin confirmar');
@@ -2373,6 +2410,7 @@ function go(s){
   if(IC[vis]){ic.innerHTML=IC[vis];f.classList.add('combo');f.setAttribute('aria-label','Agregar en '+s)}
   else{ic.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';f.classList.remove('combo');f.setAttribute('aria-label','Agregar')}
   RENDER[vis]();
+  if(window.RsvpApp && vis!=='invitados')RsvpApp.vista();
   window.scrollTo({top:0,behavior:'auto'});
 }
 document.getElementById('bar').addEventListener('click',function(e){
@@ -2480,7 +2518,7 @@ document.body.addEventListener('click',function(e){
     var g=find('invitados',t.dataset.id);
     if(g){
       g[t.dataset.tog]=!g[t.dataset.tog];
-      if(t.dataset.tog==='confirmado'&&g.confirmado)g.enviado=true;
+      
       if(g[t.dataset.tog])POP=g.id+t.dataset.tog;
       stamp(g);buzz(10);touched();
     }
@@ -2523,7 +2561,7 @@ document.body.addEventListener('click',function(e){
   }
   if((t=e.target.closest('[data-iv]'))){
     INV_VIEW=t.dataset.iv;buzz(6);
-    document.querySelectorAll('[data-iv]').forEach(function(b){b.classList.toggle('on',b.dataset.iv===INV_VIEW)});
+    document.querySelectorAll('#segInvView [data-iv]').forEach(function(b){b.classList.toggle('on',b.dataset.iv===INV_VIEW)});
     renderInv();return;
   }
   if((t=e.target.closest('[data-cpick]'))){
@@ -2555,9 +2593,10 @@ document.body.addEventListener('click',function(e){
   if((t=e.target.closest('[data-go]'))){go(t.dataset.go);return}
   if((t=e.target.closest('[data-pagar]'))){pagarCuota(t.dataset.pagar);return}
   if(e.target.closest('[data-enviar]')){
-    fInv='falta';INV_VIEW='fiesta';
+    fInv='falta';INV_VIEW='fiesta';fGrupo='';
+    document.getElementById('qInv').value='';document.getElementById('fAsiste').value='all';
     document.querySelectorAll('[data-i]').forEach(function(b){b.classList.toggle('on',b.dataset.i===fInv)});
-    document.querySelectorAll('[data-iv]').forEach(function(b){b.classList.toggle('on',b.dataset.iv===INV_VIEW)});
+    document.querySelectorAll('#segInvView [data-iv]').forEach(function(b){b.classList.toggle('on',b.dataset.iv===INV_VIEW)});
     go('invitados');return;
   }
 });
@@ -2637,6 +2676,7 @@ function boot(){
   loadCfg();
   S=loadLocal();
   migrate();
+  if(window.RsvpApp)RsvpApp.iniciar();
   renderAll();
   tick();setInterval(tick,60000);
   setSync('busy','Conectando…');fbInit();
