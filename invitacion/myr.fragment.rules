@@ -1,0 +1,334 @@
+    // MYR · Enlace compartido v3 para insertar dentro de match /databases/{database}/documents
+    // con rules_version '2' y esDeLaBoda() ya definida. Ningún comodín superpuesto
+    // debe conceder acceso a estas rutas. Todo permiso no indicado queda denegado.
+    //
+    // Modelo. Todos los campos son obligatorios, incluso los que admiten null.
+    // myrAdmin/llave · llave base64url de 43 caracteres, inmutable.
+    // myrControl/evento · abierta bool. La fecha límite se controla por separado.
+    // myrPases/{SHA256(token)} · ficha SHA256(id), sobre cifrado base64url de 80
+    // caracteres, revision entera, recibo hexadecimal de 16 e intento UUIDv4.
+    // myrPersonas/{SHA256(id)} · id y nombre inmutables, pase SHA256(token) o null,
+    // más los seis campos de versión. Los hashes son hexadecimales en minúsculas.
+    // historial/{intento} bajo cada persona · copia inmutable de la versión:
+    // revision desde 1, recibo, intento, guardado (hora del servidor), origen
+    // manual o tarjeta y respuesta. En la ficha inicial todo es null salvo revision 0.
+    // respuesta · nombre, asiste (bool), cantidad (0/1), restricciones (lista),
+    // dietaOtra (texto), canciones (0–3 textos) y mensaje (texto).
+    // myrGolfAcceso/{uid} · pase. Solo el invitado que abrió un enlace.
+    // myrGolf/{UUIDv4} · nombre (alias), puntos y golpes enteros, creado (servidor).
+    // La ficha y su historial son privados. No copiar esos datos al pase ni al ranking.
+
+    // Cada referencia se resuelve solo en el entorno de su documento.
+    match /myrEventos/{entornoMyr} {
+      function myrAdminOk() {
+        return entornoMyr in ['ensayo', 'boda'] && request.auth != null
+          && request.auth.token.firebase.sign_in_provider == 'google.com'
+          && request.auth.token.get('email_verified', false) == true
+          && esDeLaBoda();
+      }
+      function myrInvitado() {
+        return entornoMyr in ['ensayo', 'boda'] && request.auth != null && request.auth.token.firebase.sign_in_provider == 'anonymous';
+      }
+      function myrCampos(d, claves) {
+        return d is map && d.keys().hasAll(claves) && d.keys().hasOnly(claves);
+      }
+      function myrTexto(v, minimo, maximo) {
+        return v is string && v.size() <= maximo && v.trim().size() >= minimo;
+      }
+      function myrHash(v) {
+        return v is string && v.matches('^[a-f0-9]{64}$');
+      }
+      function myrUUID(v) {
+        return v is string &&
+          v.matches('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$');
+      }
+      function myrLlaveValida(d) {
+        return myrCampos(d, ['llave']) && d.llave is string && d.llave.matches('^[A-Za-z0-9_-]{43}$');
+      }
+      function myrControlValido(d) {
+        return myrCampos(d, ['abierta']) && d.abierta is bool;
+      }
+      match /myrAdmin/llave {
+        allow get: if myrAdminOk();
+        allow create: if myrAdminOk() && myrLlaveValida(request.resource.data);
+      }
+      match /myrControl/evento {
+        allow get: if myrInvitado() || myrAdminOk();
+        allow create, update: if myrAdminOk() && myrControlValido(request.resource.data);
+      }
+
+      function myrMenuValido(r, manual) {
+        let lista = r.restricciones;
+        return lista.size() >= 1 && lista.size() <= 5
+          && lista.size() == lista.toSet().size()
+          && (lista == ['Ninguna'] || (manual && lista == ['A consultar'])
+            || lista.hasOnly(['Vegetariana', 'Vegana', 'Celíaca (sin TACC)', 'Sin lactosa', 'Otra']))
+          && ('Otra' in lista ? myrTexto(r.dietaOtra, 2, 200) : r.dietaOtra == '');
+      }
+      function myrCancionesValidas(lista, manual) {
+        let n = lista.size();
+        return n <= 3 && (manual || n > 0)
+          && (n < 1 || myrTexto(lista[0], 1, 120))
+          && (n < 2 || myrTexto(lista[1], 1, 120))
+          && (n < 3 || myrTexto(lista[2], 1, 120));
+      }
+      function myrRespuestaValida(r, manual) {
+        return myrCampos(r, ['nombre','asiste','cantidad','restricciones','dietaOtra','canciones','mensaje'])
+          && myrTexto(r.nombre, 2, 120) && myrTexto(r.mensaje, 0, 1000)
+          && r.asiste is bool && r.cantidad is int
+          && r.restricciones is list && r.canciones is list
+          && (r.asiste
+            ? (r.cantidad == 1 && myrMenuValido(r, manual) && myrCancionesValidas(r.canciones, manual))
+            : (r.cantidad == 0 && r.restricciones == [] && r.dietaOtra == '' && r.canciones == []));
+      }
+      function myrResumenValido(d) {
+        return d.revision is int && d.revision >= 0 && d.revision <= 9007199254740991
+          && (d.revision == 0
+            ? (d.recibo == null && d.intento == null)
+            : (d.recibo is string && d.recibo.matches('^[A-F0-9]{16}$') && myrUUID(d.intento)));
+      }
+      function myrMismoResumen(a, b) {
+        return a.revision == b.revision && a.intento == b.intento && a.recibo == b.recibo;
+      }
+      function myrMismaVersion(a, b) {
+        return myrMismoResumen(a, b) && a.guardado == b.guardado
+          && a.origen == b.origen && a.respuesta == b.respuesta;
+      }
+      function myrVersionCampos() {
+        return ['revision', 'recibo', 'intento', 'guardado', 'origen', 'respuesta'];
+      }
+      function myrPaseValido(h, d) {
+        return myrHash(h) && myrCampos(d, ['ficha','sobre','revision','recibo','intento'])
+          && myrHash(d.ficha) && d.sobre is string && d.sobre.matches('^[a-zA-Z0-9_-]{80}$')
+          && myrResumenValido(d);
+      }
+      function myrPersonaValida(f, d) {
+        return myrCampos(d, ['id','nombre','pase','revision','recibo','intento','guardado','origen','respuesta'])
+          && d.id is string && d.id.matches('^[A-Za-z0-9_-]{1,60}$') && !d.id.matches('^__.*__$')
+          && hashing.sha256(d.id).toHexString().lower() == f
+          && myrTexto(d.nombre, 2, 120) && !d.nombre.matches('.*[\\x00-\\x1F\\x7F].*')
+          && (d.pase == null || myrHash(d.pase)) && myrResumenValido(d)
+          && (d.revision == 0
+            ? (d.guardado == null && d.origen == null && d.respuesta == null)
+            : (d.guardado is timestamp && d.origen in ['manual','tarjeta']
+              && myrRespuestaValida(d.respuesta, d.origen == 'manual')));
+      }
+      function myrAutorValido(d) {
+        return d.origen == 'manual' ? myrAdminOk() :
+          (d.origen == 'tarjeta' && myrInvitado()
+            && request.time < timestamp.date(2027, 2, 5) + duration.value(3, 'h')
+            && get(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrControl/evento).data.abierta == true);
+      }
+
+      // El lote de alta admite 50 pares de documentos. Los dos create solo validan
+      // esquema y autorización, sin lecturas de otros documentos. Una ficha aislada
+      // nunca habilita por sí sola a un invitado para ingresar una respuesta.
+      function myrPaseConFicha(h, anterior, nuevo) {
+        let ruta = /databases/$(database)/documents/myrEventos/$(entornoMyr)/myrPersonas/$(nuevo.ficha);
+        let antes = get(ruta).data;
+        let despues = getAfter(ruta).data;
+        return antes.pase == h && despues.pase == h
+          && myrMismoResumen(antes, anterior) && myrMismoResumen(despues, nuevo);
+      }
+      function myrCambioPase(h, anterior, nuevo) {
+        return myrPaseValido(h, nuevo)
+          && nuevo.diff(anterior).affectedKeys().hasOnly(['revision','recibo','intento'])
+          && nuevo.revision == anterior.revision + 1
+          && myrPaseConFicha(h, anterior, nuevo);
+      }
+      match /myrPases/{h} {
+        allow get: if myrHash(h) && (myrInvitado() || myrAdminOk());
+        allow create: if myrAdminOk() && myrPaseValido(h, request.resource.data);
+        allow update: if (myrInvitado() || myrAdminOk())
+          && myrCambioPase(h, resource.data, request.resource.data);
+        allow delete: if myrAdminOk();
+      }
+
+      function myrNuevoPase(f, d) {
+        let pase = getAfter(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrPases/$(d.pase)).data;
+        return pase.ficha == f && myrMismoResumen(pase, d);
+      }
+      function myrRotar(f, anterior, nuevo) {
+        return myrAdminOk() && nuevo.diff(anterior).affectedKeys().hasOnly(['pase'])
+          && nuevo.pase != anterior.pase
+          && (anterior.pase == null || !existsAfter(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrPases/$(anterior.pase)))
+          && (nuevo.pase == null || myrNuevoPase(f, nuevo));
+      }
+      function myrAvanzaPase(f, anterior, nuevo) {
+        let ruta = /databases/$(database)/documents/myrEventos/$(entornoMyr)/myrPases/$(anterior.pase);
+        let antes = get(ruta).data;
+        let despues = getAfter(ruta).data;
+        return antes.ficha == f && despues.ficha == f
+          && myrMismoResumen(antes, anterior) && myrMismoResumen(despues, nuevo)
+          && despues.revision == antes.revision + 1;
+      }
+      function myrNuevaVersion(f, nuevo) {
+        let ruta = /databases/$(database)/documents/myrEventos/$(entornoMyr)/myrPersonas/$(f)/historial/$(nuevo.intento);
+        return !exists(ruta) && myrMismaVersion(getAfter(ruta).data, nuevo);
+      }
+      function myrRegistrar(f, anterior, nuevo) {
+        return nuevo.diff(anterior).affectedKeys().hasOnly(myrVersionCampos())
+          && nuevo.revision == anterior.revision + 1 && nuevo.recibo != anterior.recibo
+          && nuevo.guardado == request.time && myrAutorValido(nuevo)
+          && (anterior.pase == null
+            ? nuevo.origen == 'manual'
+            : myrAvanzaPase(f, anterior, nuevo))
+          && myrNuevaVersion(f, nuevo);
+      }
+      // El alta de historial debe acompañar un incremento real de la ficha. Solo
+      // la actualización de la ficha autoriza el origen y valida el menú y los temas.
+      // El mapa del historial debe coincidir campo a campo con esa misma versión.
+      function myrHistorialValido(f, clave, d) {
+        let ruta = /databases/$(database)/documents/myrEventos/$(entornoMyr)/myrPersonas/$(f);
+        return myrCampos(d, myrVersionCampos()) && myrUUID(clave) && d.intento == clave
+          && d.guardado == request.time && d.revision == get(ruta).data.revision + 1
+          && myrMismaVersion(getAfter(ruta).data, d);
+      }
+      // Sin contar caché, un envío utiliza hasta 2 consultas en el pase, 5 en
+      // la persona (evento, pase antes/después e historial antes/después) y 2
+      // en el historial. La corrección manual sin pase necesita solo 2 + 2.
+      match /myrPersonas/{f} {
+        allow read: if myrAdminOk();
+        allow create: if myrAdminOk() && myrPersonaValida(f, request.resource.data)
+          && request.resource.data.revision == 0 && request.resource.data.pase != null;
+        allow update: if (myrInvitado() || myrAdminOk()) && myrPersonaValida(f, request.resource.data)
+          && (myrRotar(f, resource.data, request.resource.data)
+            || myrRegistrar(f, resource.data, request.resource.data));
+        match /historial/{clave} {
+          allow read: if myrAdminOk();
+          allow create: if (myrInvitado() || myrAdminOk()) && myrHistorialValido(f, clave, request.resource.data);
+        }
+      }
+
+      // El enlace es común. El comprobante y la respuesta son individuales.
+      function myrEsGeneral(p) {
+        return p.ficha == hashing.sha256('MYR_GENERAL').toHexString().lower() && p.revision == 0;
+      }
+      function myrCompartido(d) {
+        let h = hashing.sha256(d.token).toHexString().lower();
+        return myrCampos(d, ['token']) && d.token is string && d.token.matches('^[A-Za-z0-9_-]{43}$')
+          && myrEsGeneral(getAfter(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrPases/$(h)).data);
+      }
+      match /myrAdmin/compartido {
+        allow get: if myrAdminOk();
+        allow create: if myrAdminOk() && myrCompartido(request.resource.data);
+      }
+      function myrIdComun(id) {
+        return id is string && id.matches('^[a-f0-9]{32}$');
+      }
+      function myrReciboValido(id, d) {
+        let actual = getAfter(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrRespuestas/$(id)).data;
+        return myrCampos(d, ['uid','revision','intento','recibo']) && d.uid == request.auth.uid
+          && actual.uid == d.uid && actual.guardado == request.time && myrMismoResumen(d, actual);
+      }
+      match /myrRecibos/{id} {
+        allow get: if myrAdminOk() || (myrInvitado() && myrIdComun(id)
+          && (resource == null || resource.data.uid == request.auth.uid));
+        allow create: if myrInvitado() && myrIdComun(id) && request.resource.data.revision == 1
+          && myrReciboValido(id, request.resource.data);
+        allow update: if myrInvitado() && myrIdComun(id) && resource.data.uid == request.auth.uid
+          && request.resource.data.revision == resource.data.revision + 1 && myrReciboValido(id, request.resource.data);
+      }
+      function myrTrio(id, d) {
+        let recibo = getAfter(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrRecibos/$(id)).data;
+        let ruta = /databases/$(database)/documents/myrEventos/$(entornoMyr)/myrRespuestas/$(id)/historial/$(d.intento);
+        return recibo.uid == d.uid && myrMismoResumen(recibo, d)
+          && !exists(ruta) && myrMismaVersion(getAfter(ruta).data, d);
+      }
+      function myrEnvio(id, d) {
+        return myrIdComun(id)
+          && myrCampos(d, ['id','uid','pase','revision','recibo','intento','guardado','origen','respuesta'])
+          && d.id == id && d.uid == request.auth.uid && d.guardado == request.time
+          && d.origen == 'tarjeta' && myrAutorValido(d) && myrResumenValido(d)
+          && myrHash(d.pase) && myrEsGeneral(get(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrPases/$(d.pase)).data)
+          && myrRespuestaValida(d.respuesta, false) && myrTrio(id, d);
+      }
+      function myrHistorialComun(id, clave, d) {
+        let padre = getAfter(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrRespuestas/$(id)).data;
+        return myrCampos(d, myrVersionCampos()) && myrUUID(clave) && d.intento == clave
+          && padre.uid == request.auth.uid && d.guardado == request.time && myrMismaVersion(padre, d);
+      }
+      match /myrRespuestas/{id} {
+        allow read: if myrAdminOk();
+        allow create: if myrInvitado() && request.resource.data.revision == 1 && myrEnvio(id, request.resource.data);
+        allow update: if myrInvitado() && resource.data.uid == request.auth.uid
+          && request.resource.data.pase == resource.data.pase
+          && request.resource.data.revision == resource.data.revision + 1
+          && request.resource.data.recibo != resource.data.recibo
+          && request.resource.data.intento != resource.data.intento && myrEnvio(id, request.resource.data);
+        match /historial/{clave} {
+          allow read: if myrAdminOk();
+          allow create: if myrInvitado() && myrHistorialComun(id, clave, request.resource.data);
+        }
+      }
+
+      // Única consulta al padrón original, de solo lectura al validar un vínculo.
+      function myrRevisor() {
+        return entornoMyr == 'boda' && myrAdminOk();
+      }
+      function myrComprobarVinculo(d) {
+        let p = get(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrRespuestas/$(d.id)).data;
+        let invitado = get(/databases/$(database)/documents/invitados/$(d.appId)).data;
+        return invitado.get('d', false) != true && invitado.get('id', d.appId) == d.appId
+          && invitado.nombre is string && myrTexto(d.nombreApp, 2, 120)
+          && p.revision == d.revision && p.recibo == d.recibo
+          && getAfter(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrAsignados/$(d.appId)).data == d;
+      }
+      function myrVinculo(id, d) {
+        return myrCampos(d, ['id','appId','nombreApp','revision','recibo','fecha'])
+          && myrIdComun(id) && d.id == id && d.fecha == request.time
+          && d.appId is string && d.appId.matches('^[A-Za-z0-9_-]{1,56}$') && !d.appId.matches('^__.*__$')
+          && myrComprobarVinculo(d);
+      }
+      function myrLiberado(appId) {
+        return !existsAfter(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrAsignados/$(appId));
+      }
+      function myrEspejo(appId, d) {
+        return d.appId == appId && myrIdComun(d.id) && d.fecha == request.time
+          && getAfter(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrVinculos/$(d.id)).data == d;
+      }
+      function myrDesasignado(appId, id) {
+        let ruta = /databases/$(database)/documents/myrEventos/$(entornoMyr)/myrVinculos/$(id);
+        return !existsAfter(ruta) || getAfter(ruta).data.appId != appId;
+      }
+      match /myrVinculos/{id} {
+        allow read: if myrRevisor();
+        allow create: if myrRevisor() && myrVinculo(id, request.resource.data);
+        allow update: if myrRevisor() && myrVinculo(id, request.resource.data)
+          && (resource.data.appId == request.resource.data.appId || myrLiberado(resource.data.appId));
+        allow delete: if myrRevisor() && myrLiberado(resource.data.appId);
+      }
+      match /myrAsignados/{appId} {
+        allow read: if myrRevisor();
+        allow create: if myrRevisor() && myrEspejo(appId, request.resource.data);
+        allow update: if myrRevisor() && resource.data.id == request.resource.data.id
+          && myrEspejo(appId, request.resource.data);
+        allow delete: if myrRevisor() && myrDesasignado(appId, resource.data.id);
+      }
+
+      function myrAccesoValido(d) {
+        return myrCampos(d, ['pase']) && myrHash(d.pase)
+          && exists(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrPases/$(d.pase));
+      }
+      function myrPuedeJugar() {
+        return myrInvitado()
+          && myrAccesoValido(get(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrGolfAcceso/$(request.auth.uid)).data);
+      }
+      function myrPartidaValida(id, d) {
+        return myrUUID(id) && myrCampos(d, ['nombre','puntos','golpes','creado'])
+          && myrTexto(d.nombre, 2, 40) && d.nombre.matches('^[^<>\\x00-\\x1F\\x7F]+$')
+          && d.golpes is int && d.golpes >= 3 && d.golpes <= 12
+          && d.puntos is int && d.puntos > 0 && d.puntos <= 35700 - 2000 * (d.golpes - 3)
+          && d.creado == request.time && request.time < timestamp.date(2027, 3, 7) + duration.value(3, 'h');
+      }
+      match /myrGolfAcceso/{uid} {
+        allow get: if myrInvitado() && request.auth.uid == uid;
+        allow create, update: if myrInvitado() && request.auth.uid == uid
+          && myrAccesoValido(request.resource.data);
+      }
+      match /myrGolf/{intento} {
+        allow get: if myrAdminOk() || (myrUUID(intento) && myrPuedeJugar());
+        allow list: if myrAdminOk() || (request.query.limit != null && request.query.limit <= 10 && myrPuedeJugar());
+        allow create: if myrPuedeJugar() && myrPartidaValida(intento, request.resource.data);
+      }
+    }

@@ -1,0 +1,28 @@
+{
+  "html": 66353050,
+  "apariciones": 100,
+  "recursos": 70,
+  "bytes_binarios": 49470366,
+  "bytes_unicos": 31435884,
+  "compartidos": 24,
+  "por_pagina": {
+    "viajes": {
+      "ficheros": 53,
+      "descarga": 26827305,
+      "sin_gzip": 27818912
+    },
+    "corta": {
+      "ficheros": 41,
+      "descarga": 20155688,
+      "sin_gzip": 20903828
+    },
+    "confirmar": {
+      "ficheros": 1,
+      "descarga": 7040,
+      "sin_gzip": 20291
+    }
+  },
+  "ahorro_dedupe": 18034482,
+  "activos": 81,
+  "cifrados_total": 32791542
+}

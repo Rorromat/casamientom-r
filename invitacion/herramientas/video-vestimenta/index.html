@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Dress code · Mili & Rorro</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..800;1,6..96,400..700&family=Caveat:wght@500;600;700&family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Figtree:wght@400;500;600;700;800&family=Petit+Formal+Script&display=block">
+<link rel="stylesheet" href="assets/tokens/colors.css">
+<link rel="stylesheet" href="assets/tokens/spacing.css">
+<link rel="stylesheet" href="assets/tokens/textures.css">
+<style>
+:root{--font-display:'Bodoni Moda',Georgia,serif;--font-script:'Petit Formal Script',serif;--font-hand:'Caveat',cursive;--font-sans:'Figtree',sans-serif;--font-post:'Courier Prime',monospace}
+html,body{margin:0;height:100%;background:var(--tinta-950);overflow:hidden}
+#stage{position:absolute;left:0;top:0;width:1080px;height:1920px;overflow:hidden;transform-origin:0 0;
+  background:var(--tex-grain),var(--papel-200);color:var(--text-strong);font-family:var(--font-sans)}
+.scene{position:absolute;inset:0;visibility:hidden}
+.abs{position:absolute}
+.ch{display:inline-block;white-space:pre}
+/* tipografía a escala video (≈2,4× la del sistema) */
+.hero{font:italic 400 210px/.95 var(--font-display);letter-spacing:-.02em;margin:0;text-align:center;left:0;right:0}
+.script{font:400 74px/1.3 var(--font-script);color:var(--vino-700);text-align:center;left:0;right:0}
+.post{font:700 30px/1 var(--font-post);letter-spacing:.18em;text-transform:uppercase}
+.hand{font:600 60px/1.15 var(--font-hand);color:var(--ink-80)}
+/* borde de sobre aéreo, escalado */
+.band{left:0;right:0;height:30px;background:repeating-linear-gradient(-45deg,var(--vino-700) 0 20px,transparent 20px 36px,var(--tinta-800) 36px 56px,transparent 56px 72px),var(--papel-50)}
+/* estampilla perforada (mask escalada: agujeros de 20px, padding ≥ 12px) */
+.stampw{position:absolute;margin:0;filter:drop-shadow(0 2px 2px rgba(31,58,99,.12)) drop-shadow(0 18px 26px rgba(31,58,99,.30))}
+.stamp{background:var(--papel-0);padding:16px;
+  -webkit-mask:radial-gradient(circle at 10px 10px,transparent 6.6px,#000 7.4px) -10px -10px/20px 20px round,linear-gradient(#000 0 0) content-box;
+          mask:radial-gradient(circle at 10px 10px,transparent 6.6px,#000 7.4px) -10px -10px/20px 20px round,linear-gradient(#000 0 0) content-box}
+.ph{overflow:hidden;background:var(--papel-300)}
+.ph img{display:block;width:100%;height:100%;object-fit:cover;filter:saturate(.9) contrast(.97)}
+.cap{display:flex;justify-content:space-between;padding:14px 4px 4px;font:700 24px/1 var(--font-post);letter-spacing:.14em;text-transform:uppercase;color:var(--tinta-800)}
+.cap b{color:var(--vino-700)}
+.tape{height:62px;background:var(--tape-pink);box-shadow:0 1px 2px rgba(31,58,99,.08)}
+/* visor de cámara */
+.frame{position:absolute}
+.corner{position:absolute;width:74px;height:74px;border:0 solid var(--tinta-800)}
+.corner.tl{left:0;top:0;border-width:6px 0 0 6px}.corner.tr{right:0;top:0;border-width:6px 6px 0 0}
+.corner.bl{left:0;bottom:0;border-width:0 0 6px 6px}.corner.br{right:0;bottom:0;border-width:0 6px 6px 0}
+.count{position:absolute;right:0;top:-54px;color:var(--vino-700)}
+.count span{position:absolute;right:0;white-space:nowrap;visibility:hidden}
+.seal{width:180px;height:180px;border-radius:47% 53% 50% 50% / 52% 47% 53% 48%;
+  background:radial-gradient(circle at 36% 30%,var(--vino-600),var(--vino-800) 58%,var(--vino-950));
+  box-shadow:inset 0 -7px 14px rgba(0,0,0,.28),inset 0 7px 12px rgba(255,255,255,.18),0 10px 24px -6px rgba(51,9,26,.55);
+  display:flex;align-items:center;justify-content:center}
+.seal::before{content:'';position:absolute;inset:22px;border-radius:50%;border:3px solid rgba(255,255,255,.16);box-shadow:inset 0 2px 4px rgba(0,0,0,.25)}
+.seal span{position:relative;font:italic 500 56px/1 var(--font-display);color:rgba(255,240,240,.9);text-shadow:0 -2px 0 rgba(0,0,0,.35),0 2px 0 rgba(255,255,255,.15);letter-spacing:-.02em}
+.ticket{background:var(--papel-50);box-shadow:var(--shadow-lift);
+  -webkit-mask:radial-gradient(circle at 0 50%,transparent 26px,#000 27px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 26px,#000 27px) right/51% 100% no-repeat;
+          mask:radial-gradient(circle at 0 50%,transparent 26px,#000 27px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 26px,#000 27px) right/51% 100% no-repeat}
+.look-description{font:500 48px/1.45 var(--font-sans);color:var(--tinta-800)}
+.note .post{font-size:32px}
+#s3-ticket .post{font-size:34px}
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- 1 · Dress code -->
+  <section class="scene" id="s1">
+    <div class="band abs" style="top:0"></div><div class="band abs" style="bottom:0"></div>
+    <div class="post abs" id="s1-label" style="top:96px;left:0;right:0;text-align:center;color:var(--ink-60)">Mili &amp; Rorro ✦ 05 · 03 · 27</div>
+    <h1 class="hero abs" id="s1-title" style="top:150px">Dress code</h1>
+    <div class="script abs" id="s1-sub" style="top:372px">formal campestre</div>
+    <figure class="stampw" id="s1-stamp" style="left:250px;top:540px;width:700px;transform:rotate(1.6deg)">
+      <div class="stamp"><div class="ph" style="height:820px"><img src="img/look01.png" style="object-position:50% 12%;transform-origin:50% 20%"></div>
+      <div class="cap"><span>Invitados</span><b>♡</b></div></div>
+    </figure>
+    <div class="tape abs" id="s1-tape" style="left:500px;top:510px;width:230px;transform:rotate(-4deg)"></div>
+    <svg class="abs" id="s1-pm" viewBox="0 0 120 120" style="left:70px;top:520px;width:290px;height:290px;color:var(--tinta-700);opacity:.88">
+      <defs><path id="pmt" d="M 16 60 A 44 44 0 0 1 104 60"/><path id="pmb" d="M 20 60 A 40 40 0 0 0 100 60"/></defs>
+      <circle cx="60" cy="60" r="57" fill="none" stroke="currentColor" stroke-width="2.2"/>
+      <circle cx="60" cy="60" r="35" fill="none" stroke="currentColor" stroke-width="1"/>
+      <text fill="currentColor" style="font:700 9.5px 'Courier Prime';letter-spacing:.2em"><textPath href="#pmt" startOffset="50%" text-anchor="middle">ESTACIÓN FÁTIMA</textPath></text>
+      <text fill="currentColor" style="font:700 10px 'Courier Prime';letter-spacing:.3em"><textPath href="#pmb" startOffset="50%" text-anchor="middle" dominant-baseline="hanging">2027</textPath></text>
+      <text x="60" y="67" text-anchor="middle" fill="currentColor" style="font:700 19px 'Courier Prime'">05·03</text>
+    </svg>
+    <div id="s1-minis"></div>
+  </section>
+
+  <!-- 2 · ¿Cuál? -->
+  <section class="scene" id="s2">
+    <h1 class="hero abs" id="s2-title" style="top:130px;font-size:140px">5 ideas de looks</h1>
+    <div id="s2-cards"></div>
+    <div class="frame" id="s2-frame" style="left:162px;top:402px;width:756px;height:1080px">
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div class="count post" id="s2-count"></div>
+    </div>
+    <div id="s2-notes"></div>
+  </section>
+
+  <!-- 3 · ¿Traje negro? -->
+  <section class="scene" id="s3">
+    <h1 class="hero abs" id="s3-title" style="top:120px;font-size:150px">¿Traje negro?</h1>
+    <figure class="stampw" id="s3-stamp" style="left:220px;top:350px;width:640px;transform:rotate(-1.5deg)">
+      <div class="stamp"><div class="ph" style="height:860px"><img src="img/negro.png" style="object-position:50% 20%"></div>
+      <div class="cap"><span>Look negro</span><b>✦</b></div></div>
+    </figure>
+    <div class="hand abs" id="s3-hand" style="left:100px;right:100px;top:1280px;font-size:92px;color:var(--vino-700);text-align:center;transform:rotate(-3deg)">Sí, también vale.</div>
+    <div class="ticket abs" id="s3-ticket" style="left:110px;top:1500px;width:860px;height:200px;text-align:center">
+      <div class="post" style="margin-top:40px;color:var(--vino-700)">¿Y el blanco?</div>
+      <div style="font:italic 400 76px/1.1 var(--font-display);margin-top:14px">Solo la novia ♡</div>
+    </div>
+  </section>
+
+  <!-- 4 · Obvio -->
+  <section class="scene" id="s4">
+    <img class="abs" id="s4-img" src="img/caminando.png" style="inset:0;width:100%;height:100%;object-fit:cover;filter:saturate(.9)">
+    <div class="abs" style="inset:0;background:linear-gradient(180deg,rgba(16,28,56,.62) 0%,rgba(16,28,56,0) 42%,rgba(16,28,56,0) 78%,rgba(16,28,56,.5) 100%)"></div>
+    <h1 class="hero abs" id="s4-title" style="top:150px;font-size:180px;color:var(--papel-50)">Lino fresco</h1>
+    <div class="post abs" id="s4-label" style="bottom:110px;left:0;right:0;text-align:center;color:var(--papel-50)">Traje celeste + vestido verde salvia</div>
+  </section>
+
+  <!-- 5 · Elegí uno -->
+  <section class="scene" id="s5">
+    <div class="band abs" style="top:0"></div><div class="band abs" style="bottom:0"></div>
+    <h1 class="hero abs" id="s5-title" style="top:130px;font-size:190px">Inspirate.</h1>
+    <div class="post abs" style="top:400px;left:0;right:0;text-align:center;color:var(--vino-700)">Formal campestre · A tu estilo</div>
+    <div id="s5-fan"></div>
+    <div class="frame" id="s5-frame" style="left:0;top:0;width:330px;height:480px">
+      <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+      <div class="count post" id="s5-count"></div>
+    </div>
+    <img class="abs" id="s5-logo" src="assets/logo-full.svg" style="left:250px;top:1250px;width:580px">
+    <div class="post abs" id="s5-line" style="top:1530px;left:0;right:0;text-align:center;color:var(--ink-80)">Viernes 5 de marzo ✦ Estación Fátima</div>
+    <div class="seal abs" id="s5-seal" style="left:450px;top:1630px;transform:rotate(-6deg)"><span>M&amp;R</span></div>
+  </section>
+</div>
+
+<script src="vendor/gsap.min.js"></script>
+<script>
+const LOOKS = [
+  { name: 'Clásico',     el: 'traje azul marino, corbata terracota', ella: 'vestido midi terracota' },
+  { name: 'Lino fresco', el: 'traje celeste de lino, sin corbata',   ella: 'vestido largo verde salvia' },
+  { name: 'Arena',       el: 'traje arena, corbata azul',            ella: 'vestido azul francia' },
+  { name: 'Combinado',   el: 'saco azul y pantalón crudo',           ella: 'mono verde oliva' },
+  { name: 'Gris perla',  el: 'traje gris claro, corbata azul',       ella: 'vestido lavanda' },
+];
+const $ = s => document.querySelector(s);
+const nn = i => String(i + 1).padStart(2, '0');
+const stamp = (i, h, cap) => `<div class="stamp"><div class="ph" style="height:${h}px"><img src="img/look${nn(i)}.png" style="object-position:50% 30%"></div>${cap ? `<div class="cap"><span>Look ${nn(i)}</span><b>${LOOKS[i].name}</b></div>` : ''}</div>`;
+
+// armado del DOM repetido
+$('#s1-minis').innerHTML = LOOKS.map((_, i) =>
+  `<figure class="stampw mini" style="left:${70 + i * 192}px;top:1545px;width:176px;transform:rotate(${[-3, 2, -1.5, 2.5, -2][i]}deg)">${stamp(i, 210)}</figure>`).join('');
+$('#s2-cards').innerHTML = LOOKS.map((_, i) =>
+  `<figure class="stampw" id="c${i}" style="left:190px;top:430px;width:700px;visibility:hidden">${stamp(i, 940, true)}</figure>`).join('');
+$('#s2-count').innerHTML = LOOKS.map((_, i) => `<span>Look ${nn(i)}/05</span>`).join('');
+$('#s5-count').innerHTML = LOOKS.map((_, i) => `<span>Look ${nn(i)}/05</span>`).join('');
+$('#s2-notes').innerHTML = LOOKS.map((L, i) => `<div class="abs note" id="n${i}" style="left:80px;right:80px;top:1500px;text-align:center;visibility:hidden">
+  <div class="script" style="font-size:78px;position:static">${L.name}</div>
+  <div style="margin-top:6px"><span class="post" style="color:var(--vino-700)">Él</span>&nbsp;&nbsp;<span class="look-description">${L.el}</span></div>
+  <div><span class="post" style="color:var(--vino-700)">Ella</span>&nbsp;&nbsp;<span class="look-description">${L.ella}</span></div></div>`).join('');
+const FAN = { cx: 540, cy: 880, dx: [-360, -180, 0, 180, 360], dy: [60, 15, 0, 15, 60], rot: [-10, -5, 0, 5, 10] };
+$('#s5-fan').innerHTML = LOOKS.map((_, i) =>
+  `<figure class="stampw fan" style="left:${FAN.cx + FAN.dx[i] - 150}px;top:${FAN.cy + FAN.dy[i] - 215}px;width:300px;transform:rotate(${FAN.rot[i]}deg);z-index:${i === 2 ? 5 : 5 - Math.abs(i - 2)}">${stamp(i, 400)}</figure>`).join('');
+
+function split(sel) {
+  const el = $(sel);
+  el.innerHTML = [...el.textContent].map(c => `<span class="ch">${c}</span>`).join('');
+  return el.querySelectorAll('.ch');
+}
+const titleIn = (sel, at, o = {}) => tl.from(split(sel), { yPercent: 70, autoAlpha: 0, duration: .7, stagger: .035, ...o }, at);
+const press = { ease: 'back.out(2.2)', duration: .42 };   // la única sobreoscilación del sistema: sello / estampilla
+
+const tl = gsap.timeline({ paused: true, defaults: { ease: 'power3.out' } });
+const T1 = 0, T2 = 6, STEP = 6, T3 = 36.5, T4 = 44.5, T5 = 49.5, DUR = 57;
+window.DUR = DUR;
+
+// 1 · Dress code
+tl.set('#s1', { autoAlpha: 1 }, T1)
+  .from('#s1 .band', { scaleX: 0, transformOrigin: 'left', duration: .7, stagger: .1 }, 0)
+  .from('#s1-label', { y: 20, autoAlpha: 0, duration: .5 }, .1);
+titleIn('#s1-title', .15);
+tl.from('#s1-sub', { y: 24, autoAlpha: 0, duration: .6 }, .6)
+  .from('#s1-stamp', { y: 300, rotation: 12, autoAlpha: 0, duration: .85 }, .35)
+  .fromTo('#s1-stamp img', { scale: 1.12 }, { scale: 1, duration: 2.8, ease: 'none' }, .35)
+  .from('#s1-tape', { scaleX: 0, autoAlpha: 0, duration: .35 }, 1.0)
+  .from('#s1 .mini', { y: 160, autoAlpha: 0, duration: .55, stagger: .07 }, .95)
+  .from('#s1-pm', { scale: 1.9, autoAlpha: 0, rotation: -30, ...press }, 1.6)
+  .to('#s1', { autoAlpha: 0, y: -50, duration: .35, ease: 'power2.in' }, T2 - .3);
+
+// 2 · ¿Cuál? — repaso de los 5 looks con el visor
+tl.set('#s2', { autoAlpha: 1 }, T2);
+titleIn('#s2-title', T2);
+tl.from('#s2 .corner', { scale: .3, autoAlpha: 0, duration: .4, stagger: .05 }, T2 + .1);
+const tilt = [-1.4, 1.2, -1, 1.4, -1.2];
+LOOKS.forEach((_, i) => {
+  const t = T2 + .15 + i * STEP;
+  tl.fromTo(`#c${i}`, { x: 720, rotation: 10, autoAlpha: 0 }, { x: 0, rotation: tilt[i], autoAlpha: 1, duration: .55 }, t)
+    .fromTo(`#c${i} img`, { scale: 1.08 }, { scale: 1, duration: STEP + .3, ease: 'none' }, t)
+    .fromTo(`#n${i}`, { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: .4 }, t + .12)
+    .set(`#s2-count span:nth-child(${i + 1})`, { autoAlpha: 1 }, t)
+    .fromTo('#s2-frame', { scale: 1.04 }, { scale: 1, duration: .45, immediateRender: false }, t + .05);
+  if (i) tl.to(`#c${i - 1}`, { x: -780, rotation: -12, autoAlpha: 0, duration: .5, ease: 'power2.in' }, t)
+           .to(`#n${i - 1}`, { y: -20, autoAlpha: 0, duration: .25 }, t)
+           .set(`#s2-count span:nth-child(${i})`, { autoAlpha: 0 }, t);
+});
+tl.to('#s2', { autoAlpha: 0, duration: .3 }, T3 - .25);
+
+// 3 · ¿Traje negro? / ¿Y el blanco?
+tl.set('#s3', { autoAlpha: 1 }, T3);
+titleIn('#s3-title', T3);
+tl.from('#s3-stamp', { y: 320, rotation: -12, autoAlpha: 0, duration: .65 }, T3 + .15)
+  .fromTo('#s3-hand', { clipPath: 'inset(-20% 100% -20% 0)' }, { clipPath: 'inset(-20% 0% -20% 0)', duration: .7, ease: 'power1.inOut' }, T3 + .85)
+  .from('#s3-ticket', { y: 280, autoAlpha: 0, duration: .55 }, T3 + 1.45)
+  .to('#s3', { autoAlpha: 0, duration: .3 }, T4 - .3);
+
+// 4 · Obvio
+tl.fromTo('#s4', { autoAlpha: 0 }, { autoAlpha: 1, duration: .35 }, T4 - .3)
+  .fromTo('#s4-img', { scale: 1.14 }, { scale: 1, duration: T5 - T4 + .3, ease: 'none' }, T4);
+titleIn('#s4-title', T4 + .25, { stagger: .05, yPercent: 90 });
+tl.from('#s4-label', { y: 20, autoAlpha: 0, duration: .5 }, T4 + .8)
+  .to('#s4', { autoAlpha: 0, duration: .35 }, T5 - .2);
+
+// 5 · Elegí uno — abanico, el visor salta entre los looks, sello
+tl.set('#s5', { autoAlpha: 1 }, T5)
+  .from('#s5 .band', { scaleX: 0, transformOrigin: 'left', duration: .7, stagger: .1 }, T5);
+titleIn('#s5-title', T5 + .1);
+tl.from('#s5 .fan', { y: 600, rotation: 0, autoAlpha: 0, duration: .7, stagger: .08 }, T5 + .2)
+  .from('#s5-logo', { y: 30, autoAlpha: 0, duration: .6 }, T5 + 1.0)
+  .from('#s5-line', { y: 20, autoAlpha: 0, duration: .5 }, T5 + 1.25);
+const hop = [0, 1, 2, 3, 4, 3, 2, 1];   // termina en el 02, el ganador de «Obvio»
+const fx = i => ({ x: FAN.cx + FAN.dx[i] - 165, y: FAN.cy + FAN.dy[i] - 240 });
+tl.set('#s5-frame', fx(0), T5).from('#s5-frame .corner', { scale: .3, autoAlpha: 0, duration: .3, stagger: .04 }, T5 + .9);
+hop.forEach((k, j) => {
+  const t = T5 + .9 + j * .65;
+  if (j) tl.to('#s5-frame', { ...fx(k), duration: .22, ease: 'power2.inOut' }, t)
+           .set(`#s5-count span:nth-child(${hop[j - 1] + 1})`, { autoAlpha: 0 }, t);
+  tl.set(`#s5-count span:nth-child(${k + 1})`, { autoAlpha: 1 }, t);
+});
+tl.from('#s5-seal', { scale: 2.2, autoAlpha: 0, ...press }, T5 + 6.0)
+  .to('#stage', { x: 4, yoyo: true, repeat: 3, duration: .04, ease: 'none' }, T5 + 6.12)
+  .set({}, {}, DUR);
+
+// reproducción: ?t=8 se para en ese segundo; ?render lo deja quieto para capturar cuadro a cuadro
+window.seek = t => { tl.time(Math.min(t, DUR - .001), false); };   // sin return: evita serializar el timeline
+function fit() {
+  const s = Math.min(innerWidth / 1080, innerHeight / 1920);
+  $('#stage').style.transform = `translate(${(innerWidth - 1080 * s) / 2}px,0) scale(${s})`;
+}
+const q = new URLSearchParams(location.search);
+if (!q.has('render')) { fit(); addEventListener('resize', fit); }
+Promise.all([
+  document.fonts.load("italic 400 100px 'Bodoni Moda'"), document.fonts.load("100px 'Petit Formal Script'"),
+  document.fonts.load("600 100px 'Caveat'"), document.fonts.load("700 30px 'Courier Prime'"),
+  ...[...document.images].map(im => im.decode().catch(() => console.warn('falta', im.src))),
+]).then(() => document.fonts.ready).then(() => {
+  window.READY_OK = true;
+  if (q.has('t')) seek(+q.get('t'));
+  else if (!q.has('render')) { tl.eventCallback('onComplete', () => setTimeout(() => tl.restart(), 900)); tl.play(0); }
+});
+</script>
+</body>
+</html>

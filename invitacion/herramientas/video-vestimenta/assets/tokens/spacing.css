@@ -1,0 +1,24 @@
+:root{
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-8:32px;--space-10:40px;--space-12:48px;
+  --gutter:16px;--app-max:560px;--nav-h:64px;--topbar-h:56px;--tap-min:44px;
+
+  --radius-xs:6px;--radius-sm:9px;--radius-md:14px;--radius-lg:20px;--radius-xl:28px;--radius-pill:999px;
+  --radius-card:var(--radius-lg);--radius-sheet:28px;
+
+  --shadow-hair:0 1px 2px rgba(31,58,99,.07);
+  --shadow-card:0 1px 2px rgba(31,58,99,.07), 0 10px 24px -18px rgba(31,58,99,.35);
+  --shadow-lift:0 8px 24px rgba(31,58,99,.12);
+  --shadow-sheet:0 16px 40px -14px rgba(31,58,99,.32);
+  --shadow-cta:0 6px 16px -10px rgba(122,31,56,.8);
+  --shadow-seal:inset 0 -3px 6px rgba(0,0,0,.28), inset 0 3px 5px rgba(255,255,255,.18), 0 4px 10px -3px rgba(51,9,26,.55);
+  --shadow-stamp:0 1px 1px rgba(31,58,99,.10), 0 6px 14px -8px rgba(31,58,99,.40);
+
+  --ease-out:cubic-bezier(.2,.8,.3,1);/* @kind other */
+  --ease-sheet:cubic-bezier(.2,.9,.3,1);/* @kind other */
+  --ease-stamp:cubic-bezier(.3,1.6,.5,1);/* @kind other */
+  --dur-fast:.15s;/* @kind other */--dur-base:.22s;/* @kind other */--dur-slow:.3s;/* @kind other */--dur-stamp:.42s;/* @kind other */
+
+  --tilt-1:-1.2deg;/* @kind other */--tilt-2:1.4deg;/* @kind other */--tilt-3:-2.2deg;/* @kind other */
+
+  --blur-bar:saturate(180%) blur(14px);/* @kind other */
+}

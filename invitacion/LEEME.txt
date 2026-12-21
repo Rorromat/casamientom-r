@@ -1,0 +1,70 @@
+MILI Y RORRO · GUÍA RÁPIDA
+5 de marzo de 2027 · Estación Fátima · Firebase Spark gratuito
+
+Panel privado     https://casamiento-mili-y-rorro.web.app/panel.html
+Organizador       https://myrcasamiento.netlify.app/
+Portada pública   https://casamiento-mili-y-rorro.web.app/
+
+PARA ENVIAR LA INVITACIÓN
+
+1. Entrá al panel privado con una de las cuentas de Google autorizadas.
+   Tocá Actualizar y revisá la Lista original. Si pide activar el cifrado,
+   seguí los pasos de ACTIVACION.md.
+
+2. Tocá Enlace para todos, elegí Viajes y después Copiar enlace.
+   Usá Corta o Solo confirmación si necesitás una versión más liviana.
+
+3. Tocá Abrir confirmaciones y verificá que diga Confirmaciones abiertas.
+   Mandá a todos el mismo enlace completo que copiaste en el panel.
+   La portada pública sola muestra los nombres y la fecha.
+   Cualquiera que reciba el enlace completo puede abrir la tarjeta,
+   incluso si se lo reenvían. Compartilo en privado.
+
+DESDE EL CELULAR
+
+El sobre se muestra con la primera página del enlace completo. Si lo tocás
+antes de que terminen de cargar los datos, se abre apenas están listos.
+Podés silenciar la música desde el sobre y volver a activarla después.
+Si tarda por la señal, tocá Confirmar sin fotos para abrir el formulario
+liviano. Ver los datos de la fiesta permite saltear la historia.
+
+PARA REVISAR LAS RESPUESTAS
+
+La lista inicial tiene 218 invitados, incluidos 64 que dijeron que sí
+de palabra. Los 218 empiezan pendientes. La asistencia definitiva se
+consulta en el panel. El organizador conserva sus marcas anteriores,
+las notas, el civil y el estado de envío.
+
+1. Tocá Actualizar y entrá en Por revisar. Abrí la respuesta y elegí
+   Vincular. Buscá a la persona por apellido, grupo o identificador.
+   Si hay dudas, pedile su número de comprobante.
+
+2. Tocá Elegir y revisá los dos nombres. Tocá Confirmar vínculo.
+   Tanto el sí como el no cuentan recién después de ese paso.
+   El nombre que escribió la persona queda guardado.
+
+3. Si alguien corrige su respuesta, vuelve a Por revisar y deja de
+   contar hasta que la revalides. Si te equivocaste de persona, abrí
+   la ficha en Respuestas y elegí Cambiar vínculo o Desvincular.
+   Si hay dos respuestas de una misma persona, vinculá solo la válida.
+
+SI COMPARTEN UN TELÉFONO
+
+Cada invitado completa una respuesta. Después de recibir el comprobante,
+usá Responder por otra persona para conservar el envío anterior.
+Corregir la última respuesta sirve para reemplazar la del comprobante
+que aparece en ese navegador. Si se corta la conexión, dejá abierta la
+pestaña y reintentá. Guardá el comprobante cuando aparezca.
+
+CIERRE Y COPIAS
+
+El último día para responder es el 4 de febrero de 2027, hora argentina.
+Después podés seguir revisando las respuestas recibidas.
+
+Tocá Descargar respaldo cada día que recibas respuestas y al terminar
+la revisión final. Guardá cada archivo JSON con su fecha en una carpeta
+privada. El respaldo es manual. Para las planillas de Cocina y DJ, revisá
+los vínculos antes de usar Descargar CSV en cada vista.
+
+En ACTIVACION.md encontrás los detalles del panel, cómo resolver dudas
+y qué incluye el respaldo. Guardá el paquete original en privado.
