@@ -12,7 +12,7 @@ const datos={ok:true,inicializado:true,local:false,abierta:true,cierre:'2027-02-
  await page.addInitScript(()=>{HTMLMediaElement.prototype.play=async function(){}});
  await page.goto('http://127.0.0.1:3000/organizador');await page.click('#splashSobre');await page.click('#splashGo');await page.waitForSelector('#splash',{state:'detached'});await page.click('[data-iv=confirmaciones]');
  await page.waitForSelector('#myr-panel #main .list');
- await page.evaluate(d=>{window.montarConfirmaciones(document.querySelector('#myr-panel').shadowRoot,{mostrarVolver:false,irLista:()=>{},api:async b=>b.accion==='personales'?{ok:true,token:'a'.repeat(43),invitados:d.organizador.invitados.map((g,i)=>({...g,codigo:btoa(String.fromCharCode(...new Uint8Array(16).fill(i+1))).replace(/=/g,'')}))}:b.accion==='historial'?{ok:true,historial:d.personas.filter(p=>p.id===b.id),vinculo:d.personas.find(p=>p.id===b.id)?.vinculo}:d})},datos);
+ await page.evaluate(d=>{window.datosQA=d;window.panelQA=window.montarConfirmaciones(document.querySelector('#myr-panel').shadowRoot,{mostrarVolver:false,irLista:()=>{},api:async b=>b.accion==='personales'?{ok:true,token:'a'.repeat(43),invitados:d.organizador.invitados.map((g,i)=>({...g,codigo:btoa(String.fromCharCode(...new Uint8Array(16).fill(i+1))).replace(/=/g,'')}))}:b.accion==='historial'?{ok:true,historial:d.personas.filter(p=>p.id===b.id),vinculo:d.personas.find(p=>p.id===b.id)?.vinculo}:d})},datos);
  await page.waitForSelector('#myr-panel [data-tab=all]');
  assert.equal(await page.locator('#myr-panel [data-tab=all]').getAttribute('aria-pressed'),'true');
  const suffix=process.argv[2]||'actual';
@@ -46,6 +46,21 @@ const datos={ok:true,inicializado:true,local:false,abierta:true,cierre:'2027-02-
  await page.click('#myr-panel [data-tab=enlaces]');await page.waitForSelector('#myr-panel [data-enviar]');assert.equal(await page.locator('#myr-panel [data-enviar]').count(),6);
  await page.click('#myr-panel [data-tab=all]');
  const downloading=page.waitForEvent('download');await page.click('#myr-panel #export');const download=await downloading;assert.match(download.suggestedFilename(),/\.csv$/);
+ // La pestaña aparece con pendientes y desaparece al resolver el último,
+ // incluso cuando estaba seleccionada y la actualización llega en vivo.
+ await page.click('#myr-panel [data-tab=review]');
+ await page.evaluate(()=>{datosQA.personas[3].vinculo={appId:'lucas',revision:1,recibo:datosQA.personas[3].recibo,fecha:datosQA.personas[3].guardado,vigente:true};panelQA.sincronizar()});
+ await page.waitForSelector('#myr-panel [data-tab=review]',{state:'detached'});
+ assert.equal(await page.locator('#myr-panel [data-tab=all]').getAttribute('aria-pressed'),'true');
+ assert.equal(await page.locator('#myr-panel .principales button').count(),2);
+ assert.equal(await page.locator('#myr-panel .complementarias button').count(),4);
+ await page.screenshot({path:'/workspace/entregables/confirmaciones-sin-pendientes-390.png',animations:'disabled'});
+ await page.evaluate(()=>{datosQA.personas[3].vinculo=null;panelQA.sincronizar()});
+ await page.waitForSelector('#myr-panel [data-tab=review]');
+ assert.equal(await page.locator('#myr-panel [data-tab=review] b').innerText(),'1');
+ await page.evaluate(()=>{datosQA.personas=[];panelQA.sincronizar()});
+ await page.waitForSelector('#myr-panel [data-tab=review]',{state:'detached'});
+ console.log('OK: Por revisar se oculta sin pendientes, reaparece al recibirlos y vuelve a Respuestas al resolver el último.');
  console.log('OK: vista inicial, pestañas completas a 320/390/1280, búsqueda, filtros, detalle, revisión, cocina, DJ, mensajes, golf, links y CSV.');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e.message);process.exitCode=1});

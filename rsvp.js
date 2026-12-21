@@ -559,9 +559,12 @@ function panel(){
  const status=ended?'Plazo finalizado':on?'Confirmaciones abiertas':'Confirmaciones en pausa';
  
  const skipped=data.organizador?.omitidos;
+ const pending=people.filter(p=>!current(p)).length;
+ if(tab==='review'&&!pending){tab='all';filter='all';page=0;search=''}
  const options=filters();
- const available=['all','review','enlaces','cocina','dj','mensajes','golf'];
- const counts=Object.fromEntries(available.map(key=>[key,rows(key,'all','').lines.length]));
+ const primary=['all',...(pending?['review']:[]),'enlaces'];
+ const secondary=['cocina','dj','mensajes','golf'];
+ const counts={review:pending};
  $('#visto').textContent=actualizado?'Actualizado '+(hoy(actualizado)?'hoy':'el '+dia.format(actualizado))+' a las '+hora.format(actualizado):'';
  main.innerHTML=
    '<section class="card tablero" aria-label="Asistencia definitiva">'+(roster()?summary():'')+
@@ -569,7 +572,7 @@ function panel(){
    (ended?'Cerraron el ':'Cierran el ')+esc(dia.format(new Date(data.cierre)))+' a las '+esc(hora.format(new Date(data.cierre)))+'</small></div>'+
    (!ended?'<button id="control" class="btn">'+(on?'Pausar':'Abrir')+'</button>':'')+'</div></section>'+
    (skipped?'<p class="message bad">Hay '+esc(skipped)+' registros omitidos en la lista. Revisá sus datos en el organizador.</p>':'')+
-   '<section class="card list"><nav class="views" aria-label="Vistas de confirmaciones">'+[available.slice(0,3),available.slice(3)].map((keys,i)=>'<div class="chipbar '+(i?'complementarias':'principales')+'">'+keys.map(key=>'<button data-tab="'+key+'" class="chip'+(key===tab?' on':'')+(key==='review'&&counts[key]?' alerta':'')+'" aria-pressed="'+(key===tab)+'">'+
+   '<section class="card list"><nav class="views" aria-label="Vistas de confirmaciones">'+[primary,secondary].map((keys,i)=>'<div class="chipbar '+(i?'complementarias':'principales')+'">'+keys.map(key=>'<button data-tab="'+key+'" class="chip'+(key===tab?' on':'')+(key==='review'&&counts[key]?' alerta':'')+'" aria-pressed="'+(key===tab)+'">'+
      icon(tabs[key][1])+tabs[key][0]+(key==='review'&&counts[key]?'<b>'+counts[key]+'</b>':'')+'</button>').join('')+'</div>').join('')+'</nav>'+
    '<div class="explain"><p class="small">'+tabs[tab][2]+'</p>'+
    (tab==='enlaces'?'<div class="variante"><label>Versión <select id="variante"><option value="viajes">Viajes</option><option value="corta">Corta</option><option value="confirmar">Solo confirmación</option></select></label>'+
@@ -1555,7 +1558,7 @@ function iniciar(){
  .myr-rsvp .cuenta .num{font-size:26px}
  .myr-rsvp #plazo{padding:10px 16px}
  .myr-rsvp .views{padding:10px 10px 0}
- .myr-rsvp .principales{display:grid;grid-template-columns:1fr 1fr 1fr;gap:3px}
+ .myr-rsvp .principales{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px}
  .myr-rsvp .principales .chip{padding:8px 3px;justify-content:center;font-size:12px;gap:4px}
  .myr-rsvp .principales .ico{display:none}
  .myr-rsvp .principales .chip b{padding:1px 5px;font-size:11px}
