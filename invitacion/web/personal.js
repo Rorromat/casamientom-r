@@ -19,10 +19,15 @@
  function formulario(html,persona){
    if(!persona)return html;
    const nombre=escape(persona.nombre);
+   const alias=persona.nombre.replace(/[<>]/g,'').replace(/\s+/g,' ').trim().slice(0,40);
+   const aliasJS=JSON.stringify(alias).replace(/</g,'\\u003c').replace(/>/g,'\\u003e');
    const campo='<label>Tu nombre y apellido<input name="nombre" id="nombre" autocomplete="name" maxlength="120" required></label>';
    if(!html.includes(campo))throw Error('integridad');
    const saludo='<p class="invitado-personal" tabindex="-1"><small>Esta invitación es para</small><strong>'+nombre+'</strong></p>';
-   return html.replace(campo,()=>'<input type="hidden" name="nombre" id="nombre" value="'+nombre+'">')
+   return html.replace("nombre: () => '',",()=>"nombre: () => "+aliasJS+",")
+     .replace('id="rk-nombre"',()=> 'id="rk-nombre" value="'+escape(alias)+'"')
+     .replace('Elegí un alias de 2 a 40 caracteres.', 'Tu nombre ya está cargado. Podés usar otro alias de 2 a 40 caracteres si preferís.')
+     .replace(campo,()=>'<input type="hidden" name="nombre" id="nombre" value="'+nombre+'">')
      .replace('<div id="estadoRSVP"',()=>saludo+'<div id="estadoRSVP"')
      .replace('<div class="sobre-pie">',()=>'<div class="sobre-pie">'+saludo)
      .replace('</head>','<style>.invitado-personal{margin:16px auto 24px;text-align:center;max-width:100%;overflow-wrap:anywhere}.invitado-personal small{display:block;font:500 14px/1.5 Figtree,system-ui,sans-serif}.invitado-personal strong{display:block;font:600 clamp(24px,6vw,36px)/1.2 Figtree,system-ui,sans-serif}.sobre-pie .invitado-personal{margin:0 12px 12px}.sobre-pie .invitado-personal strong{font-size:clamp(19px,5vw,26px)}</style></head>')

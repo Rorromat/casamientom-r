@@ -26,3 +26,11 @@ test('Cada envío usa el id y nombre del link, sin elegir otra persona al recupe
  assert.equal(llamadas[0].id,llamadas[1].id);assert.notEqual(llamadas[0].id,llamadas[2].id);
  assert.equal(llamadas[1].b.respuesta.nombre,'María Muñoz');
 });
+test('El juego precarga el nombre y mantiene el límite compatible del ranking',()=>{
+ const html='<head></head><input id="rk-nombre"><script>const api={nombre: () => \'\',};</script><label>Tu nombre y apellido<input name="nombre" id="nombre" autocomplete="name" maxlength="120" required></label>';
+ const s=formulario(html,{nombre:'Ana Muñoz'});
+ assert(s.includes('id="rk-nombre" value="Ana Muñoz"'));
+ assert(s.includes('nombre: () => "Ana Muñoz",'));
+ const larga=formulario(html,{nombre:'María '.repeat(14).trim()});
+ assert.equal(larga.match(/id="rk-nombre" value="([^"]+)"/)[1].length,40);
+});

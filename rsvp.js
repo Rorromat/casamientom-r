@@ -428,6 +428,7 @@ const api=async data=>{
 const perPage=40;
 let page=0,actualizado=null,people=[],data=null,tab='review',filter='all',search='',busy=false,noticeTimer;
 let guests=[],byId=new Map(),assigned=new Map(),links=null,variante='viajes';
+let syncTimer;
 function notice(text,problem=false){
  if(disposed)return;
  const area=$('#notice');
@@ -1001,7 +1002,7 @@ function alVolver(e){
 }
 function desmontar(){
  if(disposed)return;
- disposed=true;window.removeEventListener('pageshow',alVolver);
+ disposed=true;clearTimeout(syncTimer);window.removeEventListener('pageshow',alVolver);
  limpiar();frame.remove();mounts.delete(root);
 }
 async function verInvitado(id){
@@ -1011,8 +1012,12 @@ async function verInvitado(id){
  else notice('El vínculo cambió. Revisá las respuestas pendientes.',true);
 }
 function sincronizar(){
- if(disposed||dialog.open||busy||frame.matches(':focus-within')&&$('input:focus,select:focus,textarea:focus'))return;
- return actualizar()
+ if(disposed)return;
+ clearTimeout(syncTimer);
+ if(dialog.open||busy||frame.matches(':focus-within')&&$('input:focus,select:focus,textarea:focus')){
+  syncTimer=setTimeout(sincronizar,400);return;
+ }
+ return actualizar();
 }
 const control={desmontar,actualizar,verInvitado,sincronizar};
 mounts.set(root,control);
@@ -1358,7 +1363,7 @@ function avisar(c){
  c.timer=setTimeout(async()=>{
   if(c!==ctx||!c.ok||!c.live.has('myrRespuestas')||!c.live.has('myrVinculos'))return;
   try{
-   const d=await crearMYR(almacen(c,false)).admin({accion:'listar'});
+   const d=await ejecutar(c,{accion:'listar'});
    if(c!==ctx||c.secuencia!==secuencia)return;
    if(d.ok)resumen(c,d);else if(d.error==='sin_acceso')denegar(c);
   }catch(e){if(e.code==='permission-denied')denegar(c)}

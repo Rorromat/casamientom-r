@@ -1,70 +1,36 @@
-# Mili y Rorro · Guía de confirmaciones
+# Mili y Rorro · Invitaciones personales
 
 **5 de marzo de 2027 · Estación Fátima**
 
-Usá el mismo enlace para todos. Cada persona completa su propia respuesta. **La asistencia queda definida cuando vinculás esa respuesta con alguien de la lista original.** Aunque los nombres coincidan, el panel espera tu revisión. Conserva tanto el nombre que escribió la persona como el que figura en la app.
+La app principal está en https://myrcasamiento.netlify.app/. Entrá con la cuenta de Google del casamiento. En **Invitados**, cada persona tiene el botón **Enviar invitación por WhatsApp**; también está en su ficha y en la pestaña **Links** de las respuestas.
 
-| Acceso | Para qué sirve |
-| --- | --- |
-| [Panel privado](https://casamiento-mili-y-rorro.web.app/panel.html) | Copiar la invitación, abrir o pausar la recepción, revisar respuestas y descargar respaldos. |
-| [Organizador](https://myrcasamiento.netlify.app/) | Mantener la lista de invitados y consultar lo que habían dicho de palabra. |
-| [Portada pública](https://casamiento-mili-y-rorro.web.app/) | Ver los nombres y la fecha. Para abrir el sobre hace falta el enlace completo que copiás en el panel. |
-| [Imagen para compartir](https://casamiento-mili-y-rorro.web.app/portada.jpg) | Ver la portada de 1200 × 630. La vista previa en WhatsApp puede variar por dispositivo y por caché. |
+El botón abre WhatsApp con el mensaje y el link de esa persona. Elegí el destinatario y enviá el mensaje. El botón no marca el envío como realizado: abrir WhatsApp no permite comprobar que efectivamente lo mandaste.
 
-## Antes de mandar la invitación
+Cada link muestra el nombre y lo completa automáticamente. Las confirmaciones positivas y negativas, las restricciones alimentarias, canciones y mensajes quedan guardados en Firebase. Con la app abierta y conectada, las respuestas personales se vinculan y actualizan automáticamente: asistencia en Inicio/Invitados/Día D, detalles en Respuestas y listas en Cocina y DJ. Al volver a abrir la app se recupera lo recibido mientras estuvo cerrada. Si estabas escribiendo en un filtro o consultando un diálogo, la actualización visual se aplica al salir para no interrumpirte.
 
-1. Entrá al panel privado con una de las dos cuentas de Google autorizadas. Si aparece **Activar cifrado y abrir el panel**, verificá el dominio y elegí el archivo de llave del paquete original. Ese paso se hace una vez por entorno.
-2. Tocá **Actualizar** y abrí **Lista original**. Como referencia, la lista inicial tenía **218 invitados**, de los cuales **64** habían confirmado de palabra. Antes de recibir respuestas, los 218 están pendientes. Hay cero asistencias y cero ausencias definitivas.
-3. Si falta alguien o hay registros omitidos, revisá los nombres, las bajas y los datos del organizador. Volvé al panel y tocá **Actualizar**. El panel consulta la lista activa cada vez que lo hacés.
-4. Tocá **Enlace para todos**. Elegí **Viajes** para la invitación completa, **Corta** para reducir la descarga o **Solo confirmación** si hay poca conexión. Tocá **Copiar enlace** y conservá la dirección completa. Si la perdés, volvé a copiarla desde el panel.
-5. Cuando estén listos, tocá **Abrir confirmaciones** y verificá que diga **Confirmaciones abiertas**. Compartí el enlace copiado en privado con todos los invitados. El panel no envía mensajes.
+El juego precarga el nombre, permite elegir un alias y muestra cada partida guardada en **Golf**. El ranking público usa alias y puntajes; no expone dietas, canciones, mensajes ni confirmaciones. Las partidas se guardan al tocar **Guardar en el ranking**. Los alias pueden repetirse; el ranking no modifica la asistencia.
 
-Cualquier persona que reciba el enlace, incluso si se lo reenvían, puede abrir la invitación y responder mientras la recepción esté habilitada. Los invitados no pueden consultar la lista ni las demás respuestas. Si necesitás frenar los envíos, **Pausar confirmaciones** conserva lo recibido y deja la tarjeta accesible.
+## Antes de enviar
 
-## En el celular
+1. Verificá que los nombres de Invitados sean correctos y estén guardados.
+2. En el panel de respuestas, comprobá que diga **Confirmaciones abiertas**.
+3. Usá el botón de la persona correspondiente. No compartas el link personal de alguien con otro invitado.
+4. Si necesitás cambiar la versión, elegí Viajes, Corta o Solo confirmación en **Links**; las tres conservan la identidad del invitado.
 
-El enlace completo dibuja el sobre antes de pedir los datos privados. La invitación recuerda un toque anticipado en el sello, el salto a los datos y la selección de sonido mientras termina de abrirse. Si la conexión se demora, aparece **Confirmar sin fotos**. Esa opción lleva al formulario de la misma invitación. En un navegador que bloquea la reproducción automática, se puede volver a tocar el botón de música.
+El enlace general anterior sigue disponible para casos excepcionales. Sus respuestas requieren vinculación manual en **Por revisar**. También se revisan manualmente los conflictos con una respuesta ya asociada, invitados eliminados o datos inconsistentes. El sistema no sobrescribe esas asociaciones.
 
-Las imágenes de la historia, el álbum y el juego se descargan por etapas. El video de vestimenta se solicita al tocarlo. En equipos sin gráficos 3D hay una vista alternativa. Las preferencias de movimiento reducido y ahorro de datos se tienen en cuenta cuando el navegador las comunica.
+## Cambios y ayuda
 
-## Cómo interpretar el panel
+- Para corregir una respuesta personal, abrí su link en el mismo navegador y tocá **Corregir mi respuesta**. La nueva versión actualiza la app sin duplicar al invitado.
+- Si se abre desde otro navegador después de responder, se informa que la respuesta ya fue recibida. Consultá el comprobante y ayudá a la persona desde el organizador; no le pidas crear una identidad nueva.
+- En un mismo teléfono, abrí el link propio de cada invitado. El nombre y la respuesta de cada uno quedan separados.
+- Si se corta la conexión, esperá el comprobante o reintentá desde la misma pestaña. No se cuentan borradores sin enviar ni se duplica una operación reintentada.
+- Si hay poca señal, **Confirmar sin fotos** conserva el link personal y abre el formulario liviano.
 
-| Indicador | Qué cuenta |
-| --- | --- |
-| **Asisten** y **No asisten** | Personas de la lista con una respuesta vinculada y vigente. |
-| **Pendientes** | Personas de la lista que todavía no tienen una respuesta validada. |
-| **Por revisar** | Respuestas nuevas o que requieren otra validación. Puede haber varias de una misma persona. |
-| **De palabra** | Marca anterior del organizador. Está en **Lista original** y sirve de referencia. |
+La recepción termina al comenzar el **5 de febrero de 2027, hora argentina**. Pausar confirmaciones conserva los datos anteriores. El panel permite exportar Cocina, DJ, asistencia y respaldos privados.
 
-**Asisten + No asisten + Pendientes** debe coincidir con el total de la lista activa. **Por revisar** cuenta respuestas y se lee por separado. Si llega el primer «sí», hay una respuesta por revisar y siguen pendientes 218 personas. Cuando la vinculás, el panel muestra una asistencia y 217 pendientes.
+## Publicación
 
-## Cómo identificar a quien respondió
+`main` contiene el organizador y la invitación. Son dos publicaciones distintas: Netlify construye solo los archivos públicos del organizador con `node scripts/build-organizador.cjs`; Firebase Hosting publica `invitacion/web` en el sitio `casamiento-mili-y-rorro` del proyecto `casamiento-ryr`, usando `firebase.boda.json`.
 
-1. Tocá **Actualizar** y entrá a **Por revisar**. Tocá el nombre para ver el detalle, el comprobante y las versiones anteriores.
-2. Elegí **Vincular**. Buscá por nombre, apellido, grupo o identificador. Podés asociar un apodo con el nombre completo. Para distinguir homónimos, mirá el grupo y el identificador. Si todavía tenés dudas, pedile a la persona el número de comprobante.
-3. Tocá **Elegir**, revisá ambos nombres y el sentido de la respuesta y tocá **Confirmar vínculo**. Hacé lo mismo con las respuestas negativas.
-4. Verificá el resultado en **Lista original** dentro del panel. La app del organizador conserva la confirmación de palabra, las notas, el civil y el estado de envío.
-
-Si te equivocaste de persona, abrí la ficha en **Respuestas** y usá **Cambiar vínculo** o **Desvincular**. Desvincular conserva la respuesta y la devuelve a **Por revisar**. Si figura **Ocupado**, esa persona ya tiene una respuesta asociada. Compará los comprobantes antes de reemplazar una asociación. Un duplicado sin vincular queda fuera del total definitivo.
-
-Si alguien corrige su respuesta, el vínculo queda pendiente de revisión. Abrí **Revisar vínculo**, verificá la versión nueva, elegí **Revalidar** y confirmá con **Revalidar vínculo**. Revisá también los cambios de nombre o las bajas en la app. Si los dos están trabajando a la vez y aparece un aviso de cambio, tocá **Actualizar** antes de repetir la operación.
-
-## Si un invitado necesita ayuda
-
-- **Varias personas en el mismo teléfono.** Después de recibir el comprobante, elegí **Responder por otra persona** para iniciar una respuesta aparte.
-- **Una corrección.** Usá **Corregir la última respuesta** desde el mismo navegador y comprobá que el recibo corresponda a la persona indicada. Si cambió de dispositivo o perdió la sesión, puede llegar otra respuesta independiente. Compará los comprobantes antes de vincularla.
-- **Un corte de conexión.** Conservá la pestaña abierta y reintentá. Si se cerró, abrí el enlace original desde el mismo navegador y revisá si aparece el comprobante. Si hay dudas, buscá la respuesta en el panel antes de pedir otro envío.
-
-## Cierre y respaldo
-
-El último día completo para responder es el **4 de febrero de 2027**, hora argentina. Al comenzar el 5 de febrero se cierra la recepción. Podés seguir revisando y vinculando lo recibido.
-
-- Tocá **Descargar respaldo** durante los días de recepción, al cerrar y después de resolver las últimas dudas. Guardá cada copia con la fecha en una carpeta privada.
-- El respaldo JSON de formato **MYR-2** contiene la lista consultada, respuestas, vínculos, historial y partidas. Es una copia manual para consulta. Guardá aparte el paquete original. El respaldo por sí solo no restablece el sitio ni las sesiones.
-- Para una planilla, elegí la vista y el filtro antes de tocar **Descargar CSV**. Se incluyen todas las páginas del filtro. **Cocina** reúne los menús especiales y **DJ** los pedidos de quienes tienen asistencia vigente. **Mensajes** también incluye respuestas pendientes. Mantené los mensajes y el respaldo en privado.
-
-## Plan gratuito
-
-La invitación y el organizador comparten el proyecto de Firebase en el plan **Spark gratuito**. Las aperturas usan tráfico de Hosting y las consultas y guardados usan Firestore. Si agotás una cuota gratuita, el acceso puede interrumpirse. Revisá el consumo en [Hosting](https://console.firebase.google.com/project/casamiento-ryr/hosting) y [Firestore](https://console.firebase.google.com/project/casamiento-ryr/firestore/usage). Para reducir las descargas, podés usar la versión **Corta**.
-
-Si hacés una prueba en un canal de ensayo, usá datos ficticios. El panel de ensayo se distingue por **Ensayo privado**, guarda sus propias respuestas y no permite vincular invitados de la boda. Para el envío definitivo, copiá el enlace desde el panel privado de la boda.
+Las fuentes y canciones privadas sin cifrar y la llave permanecen fuera de Git y de los directorios públicos. Nunca publiques la carpeta de trabajo completa.
