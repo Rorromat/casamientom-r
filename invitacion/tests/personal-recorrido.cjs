@@ -41,6 +41,11 @@ require('../web/motor.js');
    const t=await pagina(width);await t.goto(root+'/'+v+'.html'+link('Ana $& Muñoz',3));
    await t.waitForSelector('#estadoRSVP[data-estado=listo]',{state:'attached',timeout:30000});
    await t.click('#solo');await t.waitForSelector('#sobre.abierto',{state:'attached'});
+   assert.equal(await t.locator('a[href="#confirmar"]').count(),0,'No debe haber atajos al formulario');
+   assert(await t.evaluate(()=>{
+    const dress=document.querySelector('#dress'),regalo=document.querySelector('#regalo'),form=document.querySelector('#confirmar');
+    return !!(dress.compareDocumentPosition(regalo)&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(regalo.compareDocumentPosition(form)&Node.DOCUMENT_POSITION_FOLLOWING);
+   }),'Vestimenta y regalo deben aparecer antes del formulario');
    for(const [id,alias] of [['alias','MILI.RORRO.HMOON'],['alias-usd','MILI.RORRO.USD']]){
     await t.locator('#'+id).scrollIntoViewIfNeeded();assert(await t.locator('#'+id).isVisible());assert.equal(await t.locator('#'+id).innerText(),alias);
    }
