@@ -938,9 +938,12 @@ iniciarIntro();
     <button data-i="mi">De Mili</button>
     <button data-i="falta">Sin enviar</button>
   </div>
-  <div class="search" style="margin-bottom:12px">
+  <div class="myr-buscar-invitados">
+  <div class="search">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input class="inp" id="qInv" type="search" placeholder="Buscar invitado" enterkeyhint="search">
+  </div>
+    <button type="button" class="myr-agregar-invitado" id="agregarInvitado" aria-label="Agregar invitado" title="Agregar invitado"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   </div>
   <label class="myr-filtro">Asistencia
       <select class="inp" id="fAsiste" disabled>
@@ -1640,7 +1643,7 @@ function renderCivil(){
 }
 function renderInv(){
   document.getElementById('invRespuestas').hidden=INV_VIEW!=='confirmaciones';
-  document.getElementById('fab').hidden=INV_VIEW==='confirmaciones';
+  document.getElementById('fab').hidden=INV_VIEW!=='civil';
   if(window.RsvpApp)RsvpApp.vista();
   document.getElementById('invFiesta').hidden=INV_VIEW!=='fiesta';
   document.getElementById('invCivil').hidden=INV_VIEW!=='civil';
@@ -1678,7 +1681,7 @@ function renderInv(){
         '<span class="nm">'+nombre(g.nombre)+'</span>'+
         '<span class="sb">'+esc(g.grupo||'Sin grupo')+' · '+estadoInv(g)+'</span>'+
       (window.RsvpApp?RsvpApp.estado(g):'')+
-      '</button>'+sobreBtn(g)+(window.RsvpApp?RsvpApp.sello(g)+RsvpApp.whatsapp(g):'')+'</div>';
+      '</button>'+(window.RsvpApp?RsvpApp.sello(g)+RsvpApp.whatsapp(g):sobreBtn(g))+'</div>';
   }).join('');
   POP=null;
   document.getElementById('listInv').innerHTML = h ||
@@ -2091,12 +2094,12 @@ function editInv(id){
   var g=find('invitados',id);if(!g)return;
   var gr={};list('invitados').forEach(function(x){if(x.grupo)gr[x.grupo]=1});
   sheet(g.nombre||'Nuevo invitado',
+    '<div id="myr-ficha" data-persona="'+esc(g.id)+'">'+(window.RsvpApp?RsvpApp.ficha(g):'')+'</div>'+
     F('Nombre','e_n1',g.nombre,'text','Nombre y apellido')+
     '<div class="f2">'+Sel('Invitado de','e_or',g.origen==='Mi'?'Mili':'Ro',['Ro','Mili'])+
       '<div class="f"><label for="e_gr">Grupo</label><input class="inp" id="e_gr" list="dlG" value="'+esc(g.grupo)+'">'+
       '<datalist id="dlG">'+Object.keys(gr).sort().map(function(x){return '<option value="'+esc(x)+'">'}).join('')+'</datalist></div></div>'+
     TA('Nota','e_nt',g.nota)+
-    '<div id="myr-ficha" data-persona="'+esc(g.id)+'">'+(window.RsvpApp?RsvpApp.ficha(g):'')+'</div>'+
     '<div class="f"><label>Save the date y aviso de palabra</label><div class="opts">'+
       '<button class="opt '+(g.enviado?'on':'')+'" id="e_e">'+IC('mail',16)+'<span>'+(g.enviado?'Sobre enviado':'Sin enviar')+'</span></button>'+
       '<button class="opt v '+(g.confirmado?'on':'')+'" id="e_cf">'+IC('heart',16)+'<span>'+(g.confirmado?'Sí de palabra':'Sin aviso verbal')+'</span></button></div></div>'+
@@ -2485,6 +2488,7 @@ function openAddMenu(){
 }
 document.getElementById('btnIntro').onclick=function(){buzz(8);if(SHEET_OPEN)closeSheet();iniciarIntro()};
 document.getElementById('btnCivilPick').onclick=function(){buzz(8);openCivilPick()};
+document.getElementById('agregarInvitado').onclick=function(){buzz(8);addInv()};
 document.getElementById('fab').onclick=function(){
   buzz(10);
   if(SCREEN==='inicio'){openAddMenu();return}

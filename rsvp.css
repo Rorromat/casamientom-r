@@ -41,10 +41,31 @@ main.myr-amplio{width:100%;max-width:1150px}
 #myr-nuevos{display:block;font:600 14px/1.3 var(--font-sans);padding:12px 16px;border-radius:14px;margin:12px auto;color:var(--accent);background:var(--surface-card);box-shadow:var(--shadow-card);text-decoration:underline;text-underline-offset:2px}
 @media(max-width:600px){#myr-panel{margin-inline:-16px}}
 @media(max-width:350px){#segInvView button{font-size:12.5px}#irRespuestas .acceso-img{display:none}#listInv .item{gap:6px;padding-inline:10px}}
-/* Un acceso directo por invitado; abrir WhatsApp no marca un envío confirmado. */
-.myr-whatsapp{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 14px;border:1px solid #b7d4c4;border-radius:12px;background:#e3efe8;color:#18583c;font:600 14px/1.3 var(--font-sans);cursor:pointer}
+/* La invitación es una acción de la fila, con la misma paleta y escala de la app. */
+.myr-whatsapp{position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 13px;border:1px solid var(--vino-a20,#e5c9cf);border-radius:999px;background:transparent;color:var(--accent);font:600 12.5px/1 var(--font-sans);cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
+.myr-wa-icon{flex:none;width:18px;height:18px}
+@media(hover:hover){.myr-whatsapp:hover{background:var(--accent-soft);border-color:var(--accent-line)}}
+.myr-whatsapp:active{transform:scale(.96)}
 .myr-whatsapp:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .myr-whatsapp:disabled{opacity:.6;cursor:wait}
-#listInv .item{flex-wrap:wrap}
-#listInv .myr-whatsapp{flex:1 0 calc(100% - 44px);margin-left:44px}
-#myr-ficha .myr-whatsapp{width:100%;margin-bottom:16px}
+.myr-whatsapp[aria-busy=true] .myr-wa-icon{visibility:hidden}
+.myr-whatsapp[aria-busy=true]::before{content:"";position:absolute;left:14px;top:calc(50% - 8px);width:16px;height:16px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:myr-wa-giro .8s linear infinite}
+#listInv .item{gap:10px}
+#listInv .myr-whatsapp{margin-left:2px}
+#listInv .rsvp{width:38px;flex:none}
+.myr-invitacion-ficha{padding:15px;border:1px solid var(--border-card);border-radius:16px;background:var(--surface-paper);margin:0 0 20px}
+.myr-invitacion-info{display:grid;gap:6px;margin-bottom:13px}
+.myr-invitacion-info>span{font:700 10.5px/1.2 var(--font-post);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.myr-invitacion-info>b{font:500 14px/1.4 var(--font-sans);color:var(--text-body)}
+.myr-whatsapp-ficha{width:100%;background:var(--accent);border-color:var(--accent);color:var(--text-inverse,#fff);font-size:14px;min-height:46px}
+@media(hover:hover){.myr-whatsapp-ficha:hover{background:var(--vino-700);border-color:var(--vino-700)}}
+.myr-whatsapp-ficha[aria-busy=true]::before{left:calc(50% - 83px)}
+@media(max-width:360px){#listInv .myr-whatsapp{width:44px;padding:0}#listInv .myr-whatsapp>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#listInv .item{gap:8px}}
+@keyframes myr-wa-giro{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.myr-whatsapp{transition:none}.myr-whatsapp[aria-busy=true]::before{animation:none}}
+
+.myr-buscar-invitados{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.myr-buscar-invitados .search{flex:1;min-width:0}
+.myr-agregar-invitado{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;border-radius:50%;background:var(--accent);color:#fff;transition:transform .15s}
+.myr-agregar-invitado:active{transform:scale(.95)}
+.myr-agregar-invitado:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
