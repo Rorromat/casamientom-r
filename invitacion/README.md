@@ -11,6 +11,8 @@ Paquete de la tarjeta Firebase integrado desde `MYR-Spark (5).zip`. El organizad
 - Alias siempre visibles con botones para copiar: pesos `MILI.RORRO.HMOON`; dólares `MILI.RORRO.USD`. Se retiraron los datos bancarios de ejemplo y el botón para expandir.
 - Video de vestimenta de 57 segundos, con ejemplos más pausados y textos más claros. Fuente editable: `herramientas/video-vestimenta/`.
 
+- Música: primero suena la canción original y después la segunda, unidas en un solo archivo sin pausa añadida.
+
 ## Edición y publicación
 
 `privado/` está excluido de Git. La llave original debe conservarse por separado: no se publica ni se reemplaza. `web/privado/` contiene únicamente los recursos cifrados necesarios para la tarjeta.
@@ -41,3 +43,5 @@ CHROME_PATH=/usr/bin/chromium node tests/recorrido.cjs
 ```
 
 Las pruebas de navegador usan Firebase simulado y datos ficticios; no escriben respuestas reales. Las pruebas de reglas separadas requieren dependencias y emulador de Firestore.
+
+Para reemplazar la segunda canción: `python herramientas/encadenar_musica.py --segunda ruta/cancion.mp3`, seguido del empaquetado habitual. Los originales y la secuencia MP3 permanecen en `privado/`; en Git se guardan solamente los recursos cifrados. La herramienta no reproduce ni transcribe audio.

@@ -11,3 +11,5 @@ node -e "require('./invitacion/tests/recorrido.cjs').preparar(require('node:path
 Desde la raíz, iniciar `node dev/preview.cjs` (puerto 3000 por defecto) y ejecutar `node tests/whatsapp-recorrido.cjs`. Las pruebas interceptan la apertura de WhatsApp: no envían mensajes.
 
 `.preview/` se ignora en Git. Contiene medios cifrados con una llave ficticia, independiente de la invitación de producción. La vista de prueba no reemplaza el despliegue de Firebase.
+
+El preview privado conserva las cookies del mismo origen al descargar medios. El Hosting Firebase conserva su configuración original. `node tests/preview-acceso.cjs` verifica la carga con una cookie de prueba obligatoria, sin usar una sesión real ni reproducir audio.

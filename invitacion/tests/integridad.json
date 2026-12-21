@@ -1,20 +1,20 @@
 {
-  "html": 66353050,
+  "html": 80720738,
   "apariciones": 100,
   "recursos": 70,
-  "bytes_binarios": 49470366,
-  "bytes_unicos": 31435884,
+  "bytes_binarios": 60246128,
+  "bytes_unicos": 36823765,
   "compartidos": 24,
   "por_pagina": {
     "viajes": {
       "ficheros": 53,
-      "descarga": 26827305,
-      "sin_gzip": 27818912
+      "descarga": 32215185,
+      "sin_gzip": 33206795
     },
     "corta": {
       "ficheros": 41,
-      "descarga": 20155688,
-      "sin_gzip": 20903828
+      "descarga": 25543567,
+      "sin_gzip": 26291711
     },
     "confirmar": {
       "ficheros": 1,
@@ -22,7 +22,7 @@
       "sin_gzip": 20291
     }
   },
-  "ahorro_dedupe": 18034482,
+  "ahorro_dedupe": 23422363,
   "activos": 81,
-  "cifrados_total": 32791542
+  "cifrados_total": 38179424
 }

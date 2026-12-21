@@ -66,6 +66,7 @@ function cliente(inicial){
     tipo='.html';datos=fs.readFileSync(path.join(root,'index.html'),'utf8').replace(/<script defer src="vendor\/firebase[^\"]+"><\/script>/g,'').replace('<script defer src="rsvp.js"></script>','<script defer src="rsvp.js"></script><script defer src="/demo-organizador.js"></script>').replace("setSync('busy','Conectando…');fbInit();","setSync('busy','Conectando…');window.iniciarDemo();");
    }else if(ruta==='/rsvp.js')datos=fs.readFileSync(path.join(root,'rsvp.js'),'utf8').replace(/fingerprint='[a-f0-9]{64}'/,'fingerprint='+JSON.stringify(fingerprint));
    else if(ruta==='/invitaciones.js')datos=fs.readFileSync(path.join(root,'invitaciones.js'),'utf8').replace("'https://casamiento-mili-y-rorro.web.app/'","(location.origin+'/')");
+   else if(ruta==='/medios.js')datos=fs.readFileSync(path.join(root,'invitacion/web/medios.js'),'utf8').replace("credentials:'omit'","credentials:'same-origin'");
    else if(/^\/privado\/(indice\.json|[a-f0-9]{64}\.bin)$/.test(ruta)) {tipo=path.extname(ruta);datos=fs.readFileSync(path.join(base,'web',ruta))}
    else{const n=ruta==='/'?'index.html':ruta.slice(1);tipo=path.extname(n);
     if(webFiles.has(n))datos=fs.readFileSync(path.join(root,'invitacion/web',n));
