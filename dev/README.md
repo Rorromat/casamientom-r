@@ -1,6 +1,6 @@
 # Vista de prueba
 
-Sirve la invitación en `/ver` y el organizador en `/organizador`, con dos invitados ficticios y un almacén en memoria. No usa Firebase real. Los links de WhatsApp de esta vista apuntan a la propia vista de prueba.
+Sirve la invitación en `/ver` y el organizador en `/organizador`, con dos invitados ficticios y un almacén ficticio en el navegador. No usa Firebase real ni requiere llamadas a una API para abrir la invitación. El estado inicial y los links de prueba se conservan entre reinicios del servidor. Los links de WhatsApp de esta vista apuntan a la propia vista de prueba.
 
 Con las fuentes privadas disponibles, preparar los medios de prueba una vez:
 

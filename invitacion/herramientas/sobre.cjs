@@ -15,7 +15,7 @@ function primerSobre(){
   'use strict';
   const q=id=>document.getElementById(id);
   const plantilla=q('inicioPlantilla');
-  if(!/^#i=[a-zA-Z0-9_-]{43}$/.test(location.hash)){
+  if(!/^#i=[a-zA-Z0-9_-]{43}(?:&p=[A-Za-z0-9_-]{22}&n=[A-Za-z0-9_-]{1,640})?$/.test(location.hash)){
     plantilla.remove();
     return;
   }

@@ -159,7 +159,7 @@ h1:before{content:'';display:block;width:50px;border-top:1px solid #c4ab86;margi
 #mensaje,noscript{font:400 clamp(16px,3.7vw,17px)/1.55 'Segoe UI',Arial,sans-serif;color:#454c59;margin:0 auto;max-width:39ch;text-wrap:pretty;overflow-wrap:anywhere}
 button{font:600 16px/1.3 'Segoe UI',Arial,sans-serif;border-radius:25px;cursor:pointer;background:none;color:var(--vino);border:1px solid var(--vino);padding:12px 20px;margin:18px auto 0}
 button:not([hidden]){display:block}
-#otra,button:hover{background:var(--vino);color:white}
+#otra,#simple:hover{background:var(--vino);color:white}
 button:focus-visible{outline:3px solid var(--azul);outline-offset:4px}
 #espera{height:3px;width:138px;border-radius:3px;margin:30px auto;background:#dfd0c3;overflow:hidden}
 #espera:after{content:'';display:block;width:50%;height:100%;background:var(--vino);animation:pase 1.4s alternate infinite ease-in-out}
@@ -200,6 +200,7 @@ ${paper}
 ${file==='confirmar.html'?'':`<script defer src="/fluidez.js"></script>
 <script defer src="/galeria.js"></script>
 <script defer src="/movil.js"></script>`}
+<script defer src="/personal.js"></script>
 <script defer src="/entrada.js"></script>
 </body>
 </html>
