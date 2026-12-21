@@ -4,6 +4,7 @@ Paquete de la tarjeta Firebase integrado desde `MYR-Spark (5).zip`. El organizad
 
 ## Cambios
 
+- La lista y la ficha de cada invitado tienen un botón «Enviar invitación por WhatsApp». Abre WhatsApp con su mensaje y link personal, sin número prefijado, para elegir el contacto. No marca automáticamente el envío como realizado.
 - El organizador (Confirmaciones → Enlaces) genera un enlace por invitado y permite copiarlo o exportarlo. Las variantes larga, corta y confirmación aceptan `#i=…&p=…&n=…`.
 - La tarjeta muestra el nombre en el sobre y sobre el formulario. No pide escribirlo. El código del enlace determina el documento de respuesta, compatible con la vinculación automática del organizador. El nombre se trata como texto y se conserva al corregir.
 - Los enlaces generales anteriores siguen funcionando. Un enlace personal no permite responder por otra persona. Si ya se respondió desde otro navegador, se indica cómo corregir desde el original o contactar a los novios; no se genera una respuesta duplicada ni se amplían los permisos de Firestore.

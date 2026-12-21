@@ -674,7 +674,7 @@ function rows(vista=tab,filtro=filter,consulta=search){
      const url=enlace(g);
      lines.push({data:[g.nombre,g.id,g.grupo,g.origen,state==='wait'?'Pendiente':statuses[state],url||''],
       view:[label(g.nombre,null,esc(group(g)||g.id)),pill(state),
-       url?'<div class="envio"><button class="btn" data-copiar="'+esc(g.id)+'">Copiar</button><button class="btn primary" data-enviar="'+esc(g.id)+'">'+icon('send')+'Enviar</button></div>':
+       url?'<div class="envio"><button class="btn" data-copiar="'+esc(g.id)+'">Copiar</button><button class="btn primary" data-enviar="'+esc(g.id)+'">'+icon('send')+'WhatsApp</button></div>':
         '<small class="warn">Actualizá para generar su link</small>']})
    }
    return {heads,csvHeads,lines}
@@ -758,33 +758,27 @@ function table(){
  $('#export').disabled=!lines.length;
 }
 const personal=p=>Array.isArray(data?.porEnlace)&&data.porEnlace.includes(p.id);
-const utf64=t=>btoa(String.fromCharCode(...new TextEncoder().encode(t))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 function enlace(g){
  const c=links?.codigos.get(g.id);
  if(!c)return null;
- return invitacion+(variante==='viajes'?'':variante+'.html')+'#i='+links.token+'&p='+c+'&n='+utf64(g.nombre);
+ return window.MYRInvitaciones.link(g,links.token,c,variante);
 }
 async function cargarLinks(){
  const r=await api({accion:'personales'});
  if(typeof r.token!=='string'||!/^[\w-]{43}$/.test(r.token)||!Array.isArray(r.invitados))throw new Error('temporal');
  links={token:r.token,codigos:new Map(r.invitados.filter(x=>/^[\w-]{22}$/.test(x.codigo)).map(x=>[x.id,x.codigo]))};
 }
-const saludo=g=>'¡Hola '+String(g.nombre).trim().split(/\s+/)[0]+'! Con mucha alegría te invitamos a nuestro casamiento. Abrí tu invitación y confirmanos acá:';
 async function copiarLink(g){
  const url=enlace(g);if(!url)return;
  try{await navigator.clipboard.writeText(url);notice('Link de '+g.nombre+' copiado.')}
  catch{modal('Link personal',g.nombre,'<p class="small">El navegador bloqueó la copia. Copiá el link seleccionado.</p><input class="mono" id="sharedLink" readonly value="'+esc(url)+'">');
    const i=$('#sharedLink');i.focus();i.select()}
 }
-async function enviarLink(g){
+function enviarLink(g){
  const url=enlace(g);if(!url)return;
- const texto=saludo(g);
- if(navigator.share){
-   try{await navigator.share({title:'Mili y Rorro',text:texto+'\n'+url});return}
-   catch(e){if(e?.name==='AbortError')return}
- }
- window.open('https://wa.me/?text='+encodeURIComponent(texto+'\n'+url),'_blank','noopener');
+ window.open(window.MYRInvitaciones.whatsapp(g,url),'_blank','noopener,noreferrer');
 }
+
 function saveFile(filename,raw,mime){
  const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([raw],{type:mime}));
@@ -1296,11 +1290,36 @@ function sello(g){
  return '<button type="button" class="rsvp still" data-detalle-myr="'+esc(g.id)+'" aria-label="Ver respuesta de '+esc(g.nombre)+'" title="Ver respuesta">'+
   pmark('Invitación',leyenda,'',v==='yes'?'vino':'ink',44,-10)+'</button>';
 }
+function whatsapp(g){
+ return '<button type="button" class="myr-whatsapp" data-whatsapp-myr="'+esc(g.id)+'" aria-label="Enviar invitación de '+esc(g.nombre)+' por WhatsApp">'+IC('mail',17)+'Enviar invitación por WhatsApp</button>';
+}
+const preparandoInvitacion=new Set();
+async function enviarInvitacion(id,boton){
+ if(preparandoInvitacion.has(id))return;
+ const c=ctx;
+ if(!c?.ok){toast('Entrá con la cuenta de Google del casamiento para enviar invitaciones.');return}
+ const g=find('invitados',id);
+ if(!g||g.d||!String(g.nombre||'').trim()){toast('Guardá el nombre del invitado antes de enviar su invitación.');return}
+ if(boton.closest('#myr-ficha')&&elem('e_n1')?.value.trim()!==g.nombre.trim()){
+  toast('Guardá los cambios del nombre antes de enviar su invitación.');return;
+ }
+ preparandoInvitacion.add(id);boton.disabled=true;boton.setAttribute('aria-busy','true');
+ try{
+  await window.MYRInvitaciones.abrir(async()=>{
+   const r=await ejecutar(c,{accion:'personales'});
+   comprobar(c);
+   if(!r.ok)throw Error(r.error||'temporal');
+   const invitado=r.invitados.find(x=>x.id===id);
+   if(!invitado)throw Error('invalida');
+   return {invitado,url:window.MYRInvitaciones.link(invitado,r.token,invitado.codigo)};
+  },{avisar:toast});
+ }finally{preparandoInvitacion.delete(id);boton.disabled=false;boton.removeAttribute('aria-busy')}
+}
 function ficha(g){
  const v=valor(g);
  if(v==='private')return '<p class="myr-ayuda">Entrá con Google para ver la asistencia final.</p>';
  const leyenda={yes:'Confirmó que viene',no:'No asiste',review:'Revisar vínculo',wait:'Pendiente de respuesta vinculada'}[v];
- return '<div class="myr-ayuda">Invitación · <b>'+leyenda+'</b></div>';
+ return '<div class="myr-ayuda">Invitación · <b>'+leyenda+'</b></div>'+whatsapp(g);
 }
 function filtrar(g){
  const v=valor(g),f=elem('fAsiste').value;
@@ -1484,6 +1503,8 @@ function iniciar(){
   renderInv();
  });
  document.addEventListener('click',event=>{
+   const envio=event.target.closest('[data-whatsapp-myr]');
+   if(envio){if(!envio.disabled)enviarInvitacion(envio.dataset.whatsappMyr,envio);return}
    const detalle=event.target.closest('[data-detalle-myr]');
    if(!detalle&&!event.target.closest('#irRespuestas'))return;
    INV_VIEW='confirmaciones';
@@ -1492,5 +1513,5 @@ function iniciar(){
    if(detalle&&panel)panel.verInvitado(detalle.dataset.detalleMyr);
  });
 }
-window.RsvpApp=Object.freeze({iniciar,google,sesion,vista:vistaRsvp,padron,estado,totales,lista,filtrar,ficha,sello});
+window.RsvpApp=Object.freeze({iniciar,google,sesion,vista:vistaRsvp,padron,estado,totales,lista,filtrar,ficha,sello,whatsapp});
 })();

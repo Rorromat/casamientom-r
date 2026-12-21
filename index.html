@@ -26,6 +26,7 @@
 <script defer src="vendor/firebase-auth-compat.js"></script>
 <script defer src="vendor/firebase-firestore-compat.js"></script>
 <link rel="stylesheet" href="rsvp.css">
+<script defer src="invitaciones.js"></script>
 <script defer src="rsvp.js"></script>
 <meta name="theme-color" content="#f6efe4">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1677,7 +1678,7 @@ function renderInv(){
         '<span class="nm">'+nombre(g.nombre)+'</span>'+
         '<span class="sb">'+esc(g.grupo||'Sin grupo')+' · '+estadoInv(g)+'</span>'+
       (window.RsvpApp?RsvpApp.estado(g):'')+
-      '</button>'+sobreBtn(g)+(window.RsvpApp?RsvpApp.sello(g):'')+'</div>';
+      '</button>'+sobreBtn(g)+(window.RsvpApp?RsvpApp.sello(g)+RsvpApp.whatsapp(g):'')+'</div>';
   }).join('');
   POP=null;
   document.getElementById('listInv').innerHTML = h ||
