@@ -4,10 +4,12 @@ Paquete de la tarjeta Firebase integrado desde `MYR-Spark (5).zip`. El organizad
 
 ## Cambios
 
-- La lista y la ficha de cada invitado tienen un botón «Enviar invitación por WhatsApp». Abre WhatsApp con su mensaje y link personal, sin número prefijado, para elegir el contacto. No marca automáticamente el envío como realizado.
-- El organizador (Confirmaciones → Enlaces) genera un enlace por invitado y permite copiarlo o exportarlo. Las variantes larga, corta y confirmación aceptan `#i=…&p=…&n=…`.
+- La lista y la ficha de cada invitado tienen un botón «Enviar invitación por WhatsApp». Abre WhatsApp con su mensaje y link personal, sin número prefijado, para elegir el contacto. Al abrir WhatsApp se registra «Esperando respuesta». Si se canceló el envío, se puede desmarcar en la ficha. WhatsApp no confirma la entrega.
+- El organizador (Confirmaciones → Invitaciones) genera un enlace por invitado y permite copiarlo o exportarlo. Las variantes larga, corta y confirmación aceptan `#i=…&p=…&n=…`.
 - La tarjeta muestra el nombre en el sobre y sobre el formulario. No pide escribirlo. El código del enlace determina el documento de respuesta, compatible con la vinculación automática del organizador. El nombre se trata como texto y se conserva al corregir.
-- Los enlaces generales anteriores siguen funcionando. Un enlace personal no permite responder por otra persona. Si ya se respondió desde otro navegador, se indica cómo corregir desde el original o contactar a los novios; no se genera una respuesta duplicada ni se amplían los permisos de Firestore.
+- Las canciones son opcionales. La asistencia se muestra como confirmada solo tras recibir el comprobante. El envío se reintenta con el mismo identificador. Si se interrumpió el primer envío, se puede recuperar un borrador local cifrado durante 24 horas.
+- Cada link personal permite consultar y actualizar la última respuesta desde otro dispositivo. Es privado, no se debe reenviar a otro invitado. La marca inmutable en myrPersonales se crea al guardar junto con la respuesta. El enlace general mantiene los recibos ligados a la sesión, sin acceso a respuestas de otros navegadores.
+- El golf de las tarjetas personales guarda los puntos con el nombre del invitado al terminar la vuelta. El ranking público a invitados muestra las diez mejores partidas. El link general mantiene el alias manual.
 - Alias siempre visibles con botones para copiar: pesos `MILI.RORRO.HMOON`; dólares `MILI.RORRO.USD`. Se retiraron los datos bancarios de ejemplo y el botón para expandir.
 - Video de vestimenta de 57 segundos, con ejemplos más pausados y textos más claros. Fuente editable: `herramientas/video-vestimenta/`.
 
@@ -32,7 +34,7 @@ Para publicar la invitación con una cuenta autorizada del proyecto:
 firebase deploy --project casamiento-ryr --config firebase.boda.json --only hosting
 ```
 
-El Hosting sirve solamente `web/`. El organizador conserva su despliegue Netlify independiente. Crear o actualizar `main` no equivale a desplegar Firebase. No se modificaron las reglas de Firestore.
+El Hosting sirve solamente `web/`. El organizador conserva su despliegue Netlify independiente. Crear o actualizar `main` no equivale a desplegar Firebase. Las reglas de la invitación están en myr.fragment.rules. Se integran con las reglas privadas del organizador en privado/firestore-propuesto.rules antes de publicar los cambios de acceso.
 
 ## Verificación
 
@@ -40,6 +42,7 @@ El Hosting sirve solamente `web/`. El organizador conserva su despliegue Netlify
 node --test --test-concurrency=1 tests/motor.test.cjs tests/medios.test.cjs tests/portada.test.cjs tests/publicar.test.cjs tests/personal.test.cjs
 CHROME_PATH=/usr/bin/chromium node tests/personal-recorrido.cjs
 CHROME_PATH=/usr/bin/chromium node tests/recorrido.cjs
+CHROME_PATH=/usr/bin/chromium node tests/golf-recorrido.cjs
 ```
 
 Las pruebas de navegador usan Firebase simulado y datos ficticios; no escriben respuestas reales. Las pruebas de reglas separadas requieren dependencias y emulador de Firestore.

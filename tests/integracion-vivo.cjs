@@ -64,15 +64,20 @@ function adaptador(){
   const link=new URL(await a.evaluate(()=>window.envioQA)).searchParams.get('text').split('\n').at(-1);
   const hash=new URL(link).hash,p=await page();await p.goto(cardOrigin+'/confirmar.html'+hash);
   await p.waitForSelector('#estadoRSVP[data-estado=listo]',{state:'attached'});
-  async function si(dieta,cancion){await p.click('label[for=a-si]');await p.locator('#f .chips label').filter({hasText:dieta}).click();await p.fill('#c1',cancion);await p.click('#enviar');await p.waitForSelector('#estadoRSVP[data-estado=recibido]')}
-  await si('Vegetariana','Tema Uno');
+  async function si(dieta,cancion){await p.click('label[for=a-si]');await p.locator('#f .chips label').filter({hasText:dieta}).click();if(cancion){await p.click('#opcionesDJ:not([open]) summary');await p.fill('#c1',cancion)}await p.click('#enviar');await p.waitForSelector('#estadoRSVP[data-estado=recibido]')}
+  await si('Vegetariana','');
+  assert.match(await p.innerText('#tituloRSVP'),/Asistencia confirmada/);
+  assert.deepEqual((await db.list('myrRespuestas'))[0].respuesta.canciones,[]);
   // Debe reflejarse aunque el panel de confirmaciones nunca se haya abierto.
   await a.waitForFunction(()=>document.querySelector('#iFinal').textContent==='1');
   assert.equal((await db.list('myrVinculos'))[0].appId,g.id);
   console.log('OK: respuesta personal vinculada y asistencia actualizada sin abrir ni refrescar el panel.');
   await a.click('[data-iv=confirmaciones]');await a.click('#myr-panel [data-tab=cocina]');
   await a.waitForFunction(()=>document.querySelector('#myr-panel').shadowRoot.querySelector('#table').textContent.includes('Vegetariana'));
-  await a.click('#myr-panel [data-tab=dj]');assert.match(await a.locator('#myr-panel #table').innerText(),/Tema Uno/);
+  await a.click('#myr-panel [data-tab=dj]');assert.equal(await a.locator('#myr-panel #table tbody tr').count(),0);
+  await p.click('#editarRSVP');await p.click('#opcionesDJ summary');await p.fill('#c1','Tema Uno');await p.click('#enviar');
+  await p.waitForSelector('#estadoRSVP[data-estado=recibido]');
+  await a.waitForFunction(()=>document.querySelector('#myr-panel').shadowRoot.querySelector('#table').textContent.includes('Tema Uno'));
   await a.locator('#myr-panel #search').focus();
   await p.click('#editarRSVP');await p.click('label[for=a-no]');await p.click('#enviar');await p.waitForSelector('#estadoRSVP[data-estado=recibido]');
   await a.waitForFunction(()=>RsvpApp.totales(list('invitados')).no===1);
@@ -88,7 +93,7 @@ function adaptador(){
   assert.equal(result.ok,true);
   await a.waitForFunction(()=>document.querySelector('#myr-panel').shadowRoot.querySelector('#table').textContent.includes('Ana Muñoz'));
   assert.match(await a.locator('#myr-panel #table').innerText(),/10[. ,]?000/);
-  assert.equal((await db.list('myrRespuestas')).length,1);assert.equal((await db.list('myrRespuestas'))[0].revision,3);
+  assert.equal((await db.list('myrRespuestas')).length,1);assert.equal((await db.list('myrRespuestas'))[0].revision,4);
   assert.deepEqual(await db.get('invitados/'+g.id),g);assert.deepEqual(errors,[]);
   console.log('OK: nueva dieta, nueva canción y puntaje del juego llegan en vivo; sin duplicar invitados ni alterar el padrón.');
  }finally{await browser?.close();for(const s of [app,tarjeta])if(s?.listening)await new Promise(r=>s.close(r));fs.rmSync(dir,{recursive:true,force:true})}

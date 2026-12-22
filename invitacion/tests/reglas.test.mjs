@@ -273,7 +273,7 @@ if (!host) {
         {restricciones:[]},{restricciones:['Otra']},{restricciones:['Ninguna','Vegana']},
         {restricciones:['Vegana','Vegana']},{restricciones:['A consultar']},{restricciones:[1]},
         {dietaOtra:'dato oculto'},{restricciones:['Otra'],dietaOtra:'x'.repeat(201)},
-        {canciones:[]},{canciones:['']},{canciones:['Uno',0]},{canciones:['a','b','c','d']},
+        {canciones:['']},{canciones:['Uno',0]},{canciones:['a','b','c','d']},
         {canciones:['a','b','c'.repeat(121)]},{mensaje:'x'.repeat(1001)},{mensaje:null},
         {extra:true}].map(o=>({...si(),...o}))]) await denegar(enviar(visitante,version(1,r)));
     await ok(enviar(visitante));
@@ -313,7 +313,7 @@ if (!host) {
     await denegar(leer(admin,ruta));
     await denegar(crear(visitante,marcador('codigo'),marca()));
     for (const d of [{puntos:35701},{puntos:-1},{puntos:33701,golpes:4},{golpes:13},{golpes:2},
-      {creado:sdk.Timestamp.fromMillis(1)},{nombre:'<x>'},{nombre:'a'.repeat(41)},{extra:true}])
+      {creado:sdk.Timestamp.fromMillis(1)},{nombre:'<x>'},{nombre:'a'.repeat(121)},{extra:true}])
       await denegar(crear(visitante,r,{...marca(),...d}));
     await ok(crear(visitante,r,marca()));
     await ok(leer(visitante,r));

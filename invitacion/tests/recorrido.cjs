@@ -140,7 +140,7 @@ async function probar(browser,root,llave){
   }
   const contestarNo=async(p,mensaje)=>{
     await p.click('#editarRSVP');await p.fill('#nombre','Sol Prueba');
-    await p.click('label[for=a-no]');await p.fill('[name=mensaje]',mensaje);await p.click('#enviar');
+    await p.click('label[for=a-no]');await p.click('#opcionesMensaje summary');await p.fill('[name=mensaje]',mensaje);await p.click('#enviar');
   };
   await db.set('invitados/g001',{id:'g001',nombre:'Soledad Prueba',d:false,confirmado:true,grupo:'Sur',nota:'PRIVADA',enviado:true,civilConf:true});
   await db.set('invitados/g002',{id:'g002',nombre:'Soledad Prueba',d:false,grupo:'Norte',confirmado:false});
@@ -179,8 +179,8 @@ async function probar(browser,root,llave){
   const b=await abrir();
   await cargar(b,enlaces.viajes,'listo');
   await b.fill('#nombre','Sol Prueba');await b.click('label[for=a-si]');await b.click('label[for=d5]');
-  await b.fill('#dietaOtra','Sin apio');await b.fill('#c1','Tema de prueba');
-  await b.fill('[name=mensaje]','Mensaje de prueba');
+  await b.fill('#dietaOtra','Sin apio');await b.click('#opcionesDJ summary');await b.fill('#c1','Tema de prueba');
+  await b.click('#opcionesMensaje summary');await b.fill('[name=mensaje]','Mensaje de prueba');
   db.fallar('despues');await b.click('#enviar');await estado(b,'sin-red');
   await b.click('#reintentarRSVP');await estado(b,'recibido');
   const r1=await b.innerText('#reciboRSVP');assert(/^[A-F0-9]{16}$/.test(r1));
@@ -211,7 +211,7 @@ async function probar(browser,root,llave){
   console.log('OK comprobante y corrección en versión corta, revalidación, desvinculación y nueva asociación.');
   await b.click('#otraPersona');await estado(b,'listo');assert.equal(await b.inputValue('#nombre'),'');
   await b.fill('#nombre','Soledad Prueba');await b.click('label[for=a-si]');assert(await b.isChecked('#d0'));
-  await b.fill('#c1','Otro tema');await b.click('#enviar');await estado(b,'recibido');
+  await b.click('#opcionesDJ summary');await b.fill('#c1','Otro tema');await b.click('#enviar');await estado(b,'recibido');
   const p2=(await db.list('myrRespuestas')).find(p=>p.id!==p1.id);
   assert(p2&&p2.uid===p1.uid);
   await actualizar(0,1,1,1);

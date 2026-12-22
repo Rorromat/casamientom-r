@@ -142,7 +142,8 @@ async function abrirCompleta(ctx){
       img.alt===document.querySelector('.ft[data-i="1"] img').alt;
   },anterior);
   await p.tap('#lb .lb-x');
-  await seccion('confirmar');
+  assert.equal(await p.locator('a[href="#confirmar"]').count(),0);
+  await p.locator('#confirmar').scrollIntoViewIfNeeded();
   await p.fill('#nombre','Nombre de ensayo');
   await p.tap('label[for="a-no"]');
   await p.tap('#enviar');

@@ -2,7 +2,7 @@
 // firebase emulators:exec --only firestore --config prueba.json --project demo-myr-reglas "node --test tests/organizador-reglas.test.mjs"
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createHash,randomBytes} from 'node:crypto';
+import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {entorno,nuevaClave,nuevoId,envio,ok,vincular} from './volumen.mjs';
 
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -13,7 +13,7 @@ test('Organizador · un enlace, respuestas privadas y validación manual',{
   skip:!process.env.FIRESTORE_EMULATOR_HOST && 'Falta FIRESTORE_EMULATOR_HOST. No se ejecutó la integración.'
 },async t=>{
   const {env,actor,f,assertFails,leer}=await entorno();
-  t.after(()=>env.cleanup());
+  t.after(async()=>{await env.clearFirestore();await env.cleanup()});
   const a=actor('admin',true),g=actor('invitado'),otro=actor('otro'),ensayo=actor('ensayo',true,'ensayo');
   const admin=b=>ok(a.motor.admin(b)),lista=()=>admin({accion:'listar'});
   const persona=async id=>(await lista()).personas.find(p=>p.id===id);
@@ -226,4 +226,42 @@ test('Organizador · un enlace, respuestas privadas y validación manual',{
     assert.equal((await lista()).personas.length,2);
     await verificarPadron();
   });
+});
+
+test('Links personales · otra sesión recupera y actualiza solo la última respuesta', {
+  skip:!process.env.FIRESTORE_EMULATOR_HOST
+},async t=>{
+  const {env,actor,f,assertFails,leer}=await entorno();
+  t.after(async()=>{await env.clearFirestore();await env.cleanup()});
+  const a=actor('admin',true),g=actor('persona'),otro=actor('otro'),tercero=actor('tercero');
+  await ok(a.motor.admin(nuevaClave()));
+  const {token}=await ok(a.motor.admin({accion:'compartir'}));
+  await ok(a.motor.admin({accion:'control',abierta:true}));
+  const id=nuevoId(),estado={accion:'estado',token},b=envio(token,'Invitada de prueba');
+  b.respuesta.canciones=[];
+  const consultar=actor=>ok(actor.motor.comun(estado,id,true));
+  assert.equal((await consultar(g)).revision,0);
+  const r=await ok(g.motor.comun(b,id,true));
+  assert.equal((await ok(g.motor.comun(b,id,true))).recibo,r.recibo);
+  await assertFails(leer(tercero.doc('myrRespuestas/'+id)));
+  await assertFails(leer(tercero.doc('myrRecibos/'+id)));
+  assert.deepEqual((await consultar(otro)).respuesta,b.respuesta);
+  await assertFails(f.getDocsFromServer(f.collection(otro.db,otro.ruta('myrRespuestas'))));
+  await assertFails(leer(otro.doc('myrRespuestas/'+id+'/historial/'+b.intento)));
+  await assertFails(leer(otro.doc('myrPersonales/'+id)));
+  const cambio=envio(token,b.respuesta.nombre,true,1);
+  const dos=await ok(otro.motor.comun(cambio,id,true));
+  assert.equal(dos.revision,2);
+  assert.deepEqual((await consultar(g)).respuesta,cambio.respuesta);
+  assert.equal((await leer(a.doc('myrRespuestas/'+id))).uid,g.uid);
+  assert.equal((await g.motor.comun(envio(token,b.respuesta.nombre,false,1),id,true)).error,'conflicto');
+  const comun=nuevoId();
+  await ok(g.motor.comun(b,comun));
+  await assertFails(f.setDoc(otro.doc('myrPersonales/'+comun),{pase:hash(token)}));
+  await assertFails(leer(otro.doc('myrRespuestas/'+comun)));
+  assert.equal((await otro.motor.comun(estado,comun,true)).error,'otra_sesion');
+  const vuelta={accion:'golf_guardar',token,puntos:0,golpes:12,intento:randomUUID(),nombre:'Invitada con un nombre de más de cuarenta caracteres'};
+  await ok(g.motor.enviar(vuelta));
+  await ok(g.motor.enviar(vuelta));
+  assert.equal((await f.getDocsFromServer(f.collection(a.db,a.ruta('myrGolf')))).size,1);
 });

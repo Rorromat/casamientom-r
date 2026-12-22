@@ -122,6 +122,11 @@ header.top{position:sticky;top:0;z-index:30;background:rgba(246,239,228,.9);back
 .sync .dot.on{background:var(--tinta-600)}.sync .dot.err{background:var(--vino-500)}
 .sync .dot.busy{background:var(--accent);animation:mr-pulse 1.1s infinite}
 @media(max-width:419px){.top-sub{display:none}}
+@media(max-width:360px){
+  .top-in{gap:7px;padding-inline:12px}
+  .cur,.sync{padding-inline:8px}
+  .sync{gap:5px;flex-shrink:1;white-space:normal;height:auto;min-height:34px;line-height:1.2}
+}
 
 /* ── Layout ── */
 main{padding:16px 16px calc(var(--nav) + 96px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto}
@@ -936,7 +941,7 @@ iniciarIntro();
     <button data-i="todos" class="on">Todos</button>
     <button data-i="ro">De Ro</button>
     <button data-i="mi">De Mili</button>
-    <button data-i="falta">Sin enviar</button>
+    <button data-i="falta">Sin save the date</button>
   </div>
   <div class="myr-buscar-invitados">
   <div class="search">
@@ -945,9 +950,11 @@ iniciarIntro();
   </div>
     <button type="button" class="myr-agregar-invitado" id="agregarInvitado" aria-label="Agregar invitado" title="Agregar invitado"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   </div>
-  <label class="myr-filtro">Asistencia
+  <label class="myr-filtro">Estado
       <select class="inp" id="fAsiste" disabled>
-        <option value="all">Todos</option><option value="yes">Confirmados</option>
+        <option value="all">Todos</option>
+        <option value="unsent">Falta invitar</option><option value="sent">Esperando respuesta</option>
+        <option value="yes">Confirmados</option>
         <option value="no">No asisten</option><option value="wait">Pendientes</option>
         <option value="verbal">Solo de palabra</option><option value="review">Revisar vínculo</option>
       </select>
@@ -1623,7 +1630,6 @@ function rsvpBtn(g,campo,top,label){
 function sobreBtn(g){
   return '<button class="ib '+(g.enviado?'on':'')+'" data-tog="enviado" data-id="'+g.id+'" aria-pressed="'+!!g.enviado+'" aria-label="Save the date enviado" title="Save the date">'+IC('mail',18)+'</button>';
 }
-function estadoInv(g){return g.enviado?'sobre enviado':'sin enviar'}
 function renderCivil(){
   var arr=list('invitados').filter(function(g){return g.civil});
   var conf=arr.filter(function(g){return g.civilConf}).length;
@@ -1679,7 +1685,7 @@ function renderInv(){
     return '<div class="item">'+whoTag(g.origen,true)+
       '<button class="main" data-edit="invitados" data-id="'+g.id+'">'+
         '<span class="nm">'+nombre(g.nombre)+'</span>'+
-        '<span class="sb">'+esc(g.grupo||'Sin grupo')+' · '+estadoInv(g)+'</span>'+
+        '<span class="sb">'+esc(g.grupo||'Sin grupo')+'</span>'+
       (window.RsvpApp?RsvpApp.estado(g):'')+
       '</button>'+(window.RsvpApp?RsvpApp.sello(g)+RsvpApp.whatsapp(g):sobreBtn(g))+'</div>';
   }).join('');

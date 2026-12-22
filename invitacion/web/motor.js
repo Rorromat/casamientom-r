@@ -42,8 +42,7 @@
    }
    if(d.includes('Otra'))datos.dietaOtra=texto(r.dietaOtra,2,200);
    exigir(Array.isArray(r.canciones)&&r.canciones.length<=3);
-   datos.canciones=r.canciones.map(x=>texto(x,0,120)).filter(Boolean);
-   exigir(manual||datos.canciones.length>0);
+   datos.canciones=r.canciones.map(x=>texto(x,1,120));
    return datos;
  }
  async function ficha(id){exigir(typeof id==='string'&&codigo.test(id));return hash(id)}
@@ -184,28 +183,45 @@
        return acuse(v,false);
      });
    }
-   async function comun(b,id){
+   // La misma sesión anónima puede usar la tarjeta y el ranking con un pase activo.
+   async function acreditar(h){
+     const cred='myrGolfAcceso/'+a.uid;
+     if((await a.get(cred))?.pase!==h)await a.set(cred,{pase:h});
+   }
+   async function comun(b,id,personal=false){
      exigir(!legacy&&idComun(id)&&(b.accion==='estado'||b.accion==='guardar'));
      const uid=a.uid;exigir(typeof uid==='string'&&uid.length,'sin_acceso');
      const [h,f]=await Promise.all([validarToken(b.token),ficha(general)]);
      const v=b.accion==='guardar'?await preparar(b,false,id,b.token):null;
+     if(personal)await acreditar(h);
      return a.tx(async t=>{
        const [p,c]=await Promise.all([t.get(pase(h)),t.get(control)]);
        verificarPase(p,f);
-       // El invitado solo recupera el comprobante de su sesión, nunca la respuesta.
+       // El enlace general solo recupera el recibo de su sesión. Los personales
+       // pueden abrir la versión vigente con su código privado desde otro equipo.
        let actual;
        try{actual=await t.get(reciboDoc(id))}catch(e){
          if(/permission-denied/.test(e?.code||''))throw new Rechazo('otra_sesion');
          throw e;
        }
-       if(actual)exigir(actual.uid===uid,'otra_sesion');
-       else actual={revision:0,recibo:null,intento:null};
-       if(!v)return {ok:true,revision:actual.revision,recibo:actual.recibo,abierta:abierta(c)};
+       if(actual&&!personal)exigir(actual.uid===uid,'otra_sesion');
+       if(!actual)actual={revision:0,recibo:null,intento:null};
+       if(!v){
+         const estado={ok:true,revision:actual.revision,recibo:actual.recibo,abierta:abierta(c)};
+         if(personal&&actual.revision){
+           const doc=await t.get(respuestaDoc(id));
+           exigir(doc?.pase===h&&doc.recibo===actual.recibo&&doc.revision===actual.revision,'temporal');
+           estado.respuesta=doc.respuesta;
+         }
+         return estado;
+       }
        if(repetido(actual,v))return acuse(v,true);
        exigir(abierta(c),'cerrada');
        const datos={...v,guardado:a.now()};
-       t.set(reciboDoc(id),{uid,...metadatos(v)});
-       t.set(respuestaDoc(id),{id,uid,pase:h,...datos});
+       const autor=actual.uid||uid;
+       if(personal&&!actual.revision)t.set('myrPersonales/'+id,{pase:h});
+       t.set(reciboDoc(id),{uid:autor,...metadatos(v)});
+       t.set(respuestaDoc(id),{id,uid:autor,pase:h,...datos});
        t.set(respuestaDoc(id)+'/historial/'+v.intento,datos);
        return acuse(v,false);
      });
@@ -310,13 +326,12 @@
      const {puntos,golpes,intento}=b;
      let nombre;
      if(guardar){
-       exigir(uuid.test(intento)&&Number.isInteger(golpes)&&golpes>=3&&golpes<=12&&Number.isInteger(puntos)&&puntos>0&&puntos<=35700-2000*(golpes-3));
-       nombre=texto(b.nombre,2,40);exigir(!/[<>\x00-\x1f\x7f]/.test(nombre));
+       exigir(uuid.test(intento)&&Number.isInteger(golpes)&&golpes>=3&&golpes<=12&&Number.isInteger(puntos)&&(puntos>0||puntos===0&&golpes===12)&&puntos<=35700-2000*(golpes-3));
+       nombre=texto(b.nombre,2,120);exigir(!/[<>\x00-\x1f\x7f]/.test(nombre));
      }
      const p=await a.get(pase(h));exigir(p,'enlace');
      if(!legacy)verificarPase(p,await ficha(general));
-     const cred='myrGolfAcceso/'+a.uid;
-     if((await a.get(cred))?.pase!==h)await a.set(cred,{pase:h});
+     await acreditar(h);
      if(!guardar)return {ok:true,partidas:await golfLista(true)};
      const ref='myrGolf/'+intento;
      await a.tx(async t=>{
@@ -325,7 +340,9 @@
        exigir(ahora()<Date.parse('2027-03-07T00:00:00-03:00'),'cerrada');
        t.set(ref,{nombre,puntos,golpes,creado:a.now()});
      });
-     return {ok:true,creado:a.millis((await a.get(ref)).creado)};
+     // La transacción ya fue confirmada. La hora solo mejora la indicación del puesto.
+     try{return {ok:true,creado:a.millis((await a.get(ref)).creado)}}
+     catch{return {ok:true}}
    }
    async function invitado(b){
      const h=await validarToken(b.token);
@@ -359,7 +376,7 @@
      }
    }
    return Object.freeze({desbloquear,admin:b=>informe(()=>administrar(b),true),enviar:b=>informe(()=>invitado(b),false),
-     comun:(b,id)=>informe(()=>comun(b,id),false)});
+     comun:(b,id,personal)=>informe(()=>comun(b,id,personal),false)});
  }
  globalThis.crearMYR=crearMYR;
 })();

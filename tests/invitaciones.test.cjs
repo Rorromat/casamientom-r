@@ -10,11 +10,11 @@ test('WhatsApp abre el selector de contacto con el link de cada invitado, tambi�
  const h=new URLSearchParams(new URL(la).hash.slice(1));assert.equal(Buffer.from(h.get('n'),'base64url').toString(),'María Muñoz');
  for(const v of ['corta','confirmar'])assert(new URL(api.link(a,token,codigo(1),v)).pathname.endsWith(v+'.html'));
 });
-test('Reserva la ventana antes de esperar la red y no marca al invitado como enviado',async()=>{
+test('Reserva la ventana antes de esperar la red e informa que abrió WhatsApp sin modificar el Save the date',async()=>{
  const acciones=[],invitado={nombre:'Juan Prueba',enviado:false};
  const ventana={document:{body:{}},location:{replace:url=>acciones.push(url)},closed:false};
- await api.abrir(async()=>{acciones.push('consulta');await Promise.resolve();return {invitado,url:api.link(invitado,token,codigo(2))}}, {abrirVentana:()=>{acciones.push('abrir');return ventana}});
- assert.deepEqual(acciones.slice(0,2),['abrir','consulta']);assert.match(acciones[2],/^https:\/\/wa.me\//);assert.equal(invitado.enviado,false);assert.equal(ventana.opener,null);
+ const abierta=await api.abrir(async()=>{acciones.push('consulta');await Promise.resolve();return {invitado,url:api.link(invitado,token,codigo(2))}}, {abrirVentana:()=>{acciones.push('abrir');return ventana}});
+ assert.equal(abierta,true);assert.deepEqual(acciones.slice(0,2),['abrir','consulta']);assert.match(acciones[2],/^https:\/\/wa.me\//);assert.equal(invitado.enviado,false);assert.equal(ventana.opener,null);
 });
 test('Un bloqueo o error de sesión no envía otro link ni deja una ventana vacía',async()=>{
  let consulto=false,aviso='',cerrada=false;

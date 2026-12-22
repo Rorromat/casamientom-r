@@ -19,25 +19,66 @@
  function formulario(html,persona){
    if(!persona)return html;
    const nombre=escape(persona.nombre);
-   const alias=persona.nombre.replace(/[<>]/g,'').replace(/\s+/g,' ').trim().slice(0,40);
+   const alias=persona.nombre.replace(/[<>]/g,'').replace(/\s+/g,' ').trim().slice(0,120);
    const aliasJS=JSON.stringify(alias).replace(/</g,'\\u003c').replace(/>/g,'\\u003e');
    const campo='<label>Tu nombre y apellido<input name="nombre" id="nombre" autocomplete="name" maxlength="120" required></label>';
    if(!html.includes(campo))throw Error('integridad');
    const saludo='<p class="invitado-personal" tabindex="-1"><small>Esta invitación es para</small><strong>'+nombre+'</strong></p>';
    return html.replace("nombre: () => '',",()=>"nombre: () => "+aliasJS+",")
-     .replace('id="rk-nombre"',()=> 'id="rk-nombre" value="'+escape(alias)+'"')
-     .replace('Elegí un alias de 2 a 40 caracteres.', 'Tu nombre ya está cargado. Podés usar otro alias de 2 a 40 caracteres si preferís.')
      .replace(campo,()=>'<input type="hidden" name="nombre" id="nombre" value="'+nombre+'">')
      .replace('<div id="estadoRSVP"',()=>saludo+'<div id="estadoRSVP"')
      .replace('<div class="sobre-pie">',()=>'<div class="sobre-pie">'+saludo)
      .replace('</head>','<style>.invitado-personal{margin:16px auto 24px;text-align:center;max-width:100%;overflow-wrap:anywhere}.invitado-personal small{display:block;font:500 14px/1.5 Figtree,system-ui,sans-serif}.invitado-personal strong{display:block;font:600 clamp(24px,6vw,36px)/1.2 Figtree,system-ui,sans-serif}.sobre-pie .invitado-personal{margin:0 12px 12px}.sobre-pie .invitado-personal strong{font-size:clamp(19px,5vw,26px)}</style></head>')
      .replace("zona.hidden ? q('nombre') : zona","zona.hidden ? q('a-si') : zona")
      .replaceAll("'cerrada','enlace','conflicto','intento_reutilizado','invalida'","'cerrada','enlace','conflicto','intento_reutilizado','invalida','otra_sesion'")
-     .replace("if(error === 'cerrada'){", "if(error === 'otra_sesion'){pantalla('invalido','Ya recibimos tu respuesta','Para cambiarla, abrí este enlace en el mismo navegador donde confirmaste o escribinos por privado.');return}\n      if(error === 'cerrada'){")
-     .replaceAll("if(!d.ok && d.error==='enlace')", "if(!d.ok && d.error==='otra_sesion'){pantalla('invalido','Ya recibimos tu respuesta','Para cambiarla, abrí este enlace en el mismo navegador donde confirmaste o escribinos por privado.');return}\n        if(!d.ok && d.error==='enlace')");
+     .replace("if(error === 'cerrada'){", "if(error === 'otra_sesion'){pantalla('error','No pudimos verificar tu respuesta','Volvé a consultar con señal. Si el problema sigue, escribinos por privado.');return}\n      if(error === 'cerrada'){")
+     .replaceAll("if(!d.ok && d.error==='enlace')", "if(!d.ok && d.error==='otra_sesion'){pantalla('error','No pudimos verificar tu respuesta','Volvé a consultar con señal. Si el problema sigue, escribinos por privado.');return}\n        if(!d.ok && d.error==='enlace')");
+ }
+ // Solo se conserva el primer envío pendiente. El servidor tiene prioridad:
+ // un recibo existente siempre abre la respuesta vigente, aun en otro equipo.
+ async function copiaPendiente(persona,token){
+   const bytes=s=>new TextEncoder().encode(s);
+   const derivar=label=>crypto.subtle.digest('SHA-256',bytes(JSON.stringify([label,token,persona.id])));
+   const registro='myr:pendiente:'+hex(new Uint8Array(await derivar('indice')));
+   const clave=await crypto.subtle.importKey('raw',await derivar('borrador'),'AES-GCM',false,['encrypt','decrypt']);
+   return {
+     async guardar(respuesta){
+       const iv=crypto.getRandomValues(new Uint8Array(12));
+       const texto=JSON.stringify({vence:Date.now()+86400000,respuesta});
+       const datos=await crypto.subtle.encrypt({name:'AES-GCM',iv},clave,bytes(texto));
+       localStorage.setItem(registro,btoa(String.fromCharCode(...iv,...new Uint8Array(datos))));
+     },
+     quitar(){localStorage.removeItem(registro)},
+     async leer(){
+       const valor=localStorage.getItem(registro);
+       if(!valor)return;
+       const datos=Uint8Array.from(atob(valor),c=>c.charCodeAt(0));
+       const texto=await crypto.subtle.decrypt({name:'AES-GCM',iv:datos.slice(0,12)},clave,datos.slice(12));
+       const d=JSON.parse(new TextDecoder().decode(texto));
+       if(d.vence>Date.now())return d.respuesta;
+       this.quitar();
+     }
+   };
  }
  function respuestas(motor,persona){
-   return Object.freeze({enviar:b=>motor.comun(b.accion==='guardar'?{...b,respuesta:{...b.respuesta,nombre:persona.nombre}}:b,persona.id)});
+   async function enviar(b){
+     const guardar=b.accion==='guardar';
+     const pedido=guardar?{...b,respuesta:{...b.respuesta,nombre:persona.nombre}}:b;
+     let copia;
+     try{
+       copia=await copiaPendiente(persona,b.token);
+       if(guardar&&!b.revision)await copia.guardar(pedido.respuesta);
+     }catch{/* Almacenamiento opcional en visores privados. */}
+     const d=await motor.comun(pedido,persona.id,true);
+     if(d.ok&&copia){
+       try{
+         if(d.revision)copia.quitar();
+         else if(!guardar)d.borrador=await copia.leer();
+       }catch{/* El estado confirmado nunca depende de la copia local. */}
+     }
+     return d;
+   }
+   return Object.freeze({enviar});
  }
  const api=Object.freeze({leer,formulario,respuestas});
  if(typeof module==='object'&&module.exports)module.exports=api;

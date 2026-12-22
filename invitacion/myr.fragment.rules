@@ -14,7 +14,11 @@
     // manual o tarjeta y respuesta. En la ficha inicial todo es null salvo revision 0.
     // respuesta · nombre, asiste (bool), cantidad (0/1), restricciones (lista),
     // dietaOtra (texto), canciones (0–3 textos) y mensaje (texto).
-    // myrGolfAcceso/{uid} · pase. Solo el invitado que abrió un enlace.
+    // myrGolfAcceso/{uid} · pase activo de la sesión anónima (tarjeta y ranking).
+    // myrPersonales/{id} · pase inmutable. Solo en links personales, id secreto
+    // de 128 bits. Se registra junto a la primera respuesta. Sin lecturas directas.
+    // myrRecibos/{id} · uid original y resumen de versión. myrRespuestas/{id}
+    // agrega id, pase, guardado, origen y respuesta. Su historial sigue privado.
     // myrGolf/{UUIDv4} · nombre (alias), puntos y golpes enteros, creado (servidor).
     // La ficha y su historial son privados. No copiar esos datos al pase ni al ranking.
 
@@ -65,9 +69,9 @@
             || lista.hasOnly(['Vegetariana', 'Vegana', 'Celíaca (sin TACC)', 'Sin lactosa', 'Otra']))
           && ('Otra' in lista ? myrTexto(r.dietaOtra, 2, 200) : r.dietaOtra == '');
       }
-      function myrCancionesValidas(lista, manual) {
+      function myrCancionesValidas(lista) {
         let n = lista.size();
-        return n <= 3 && (manual || n > 0)
+        return n <= 3
           && (n < 1 || myrTexto(lista[0], 1, 120))
           && (n < 2 || myrTexto(lista[1], 1, 120))
           && (n < 3 || myrTexto(lista[2], 1, 120));
@@ -78,7 +82,7 @@
           && r.asiste is bool && r.cantidad is int
           && r.restricciones is list && r.canciones is list
           && (r.asiste
-            ? (r.cantidad == 1 && myrMenuValido(r, manual) && myrCancionesValidas(r.canciones, manual))
+            ? (r.cantidad == 1 && myrMenuValido(r, manual) && myrCancionesValidas(r.canciones))
             : (r.cantidad == 0 && r.restricciones == [] && r.dietaOtra == '' && r.canciones == []));
       }
       function myrResumenValido(d) {
@@ -216,17 +220,38 @@
       function myrIdComun(id) {
         return id is string && id.matches('^[a-f0-9]{32}$');
       }
+      // El alta solo se permite en el mismo lote que crea la primera respuesta.
+      // Un enlace común ya respondido no puede convertirse en personal.
+      function myrAltaPersonal(id, d) {
+        let ruta = /databases/$(database)/documents/myrEventos/$(entornoMyr)/myrRespuestas/$(id);
+        let nueva = getAfter(ruta).data;
+        return myrIdComun(id) && myrCampos(d, ['pase']) && !exists(ruta)
+          && nueva.uid == request.auth.uid && nueva.revision == 1 && nueva.pase == d.pase;
+      }
+      match /myrPersonales/{id} {
+        allow create: if myrInvitado() && myrAltaPersonal(id, request.resource.data);
+      }
+      function myrAccesoPersonal(id) {
+        let ruta = /databases/$(database)/documents/myrEventos/$(entornoMyr)/myrPersonales/$(id);
+        let sesion = /databases/$(database)/documents/myrEventos/$(entornoMyr)/myrGolfAcceso/$(request.auth.uid);
+        return myrIdComun(id) && exists(ruta) && exists(sesion)
+          && get(ruta).data.pase == get(sesion).data.pase && myrAccesoValido(get(sesion).data);
+      }
+      function myrAutorRespuesta(id, uid) {
+        return uid == request.auth.uid || (myrAccesoPersonal(id)
+          && get(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrRecibos/$(id)).data.uid == uid);
+      }
       function myrReciboValido(id, d) {
         let actual = getAfter(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrRespuestas/$(id)).data;
-        return myrCampos(d, ['uid','revision','intento','recibo']) && d.uid == request.auth.uid
+        return myrCampos(d, ['uid','revision','intento','recibo']) && myrAutorRespuesta(id, d.uid)
           && actual.uid == d.uid && actual.guardado == request.time && myrMismoResumen(d, actual);
       }
       match /myrRecibos/{id} {
         allow get: if myrAdminOk() || (myrInvitado() && myrIdComun(id)
-          && (resource == null || resource.data.uid == request.auth.uid));
+          && (resource == null || resource.data.uid == request.auth.uid || myrAccesoPersonal(id)));
         allow create: if myrInvitado() && myrIdComun(id) && request.resource.data.revision == 1
           && myrReciboValido(id, request.resource.data);
-        allow update: if myrInvitado() && myrIdComun(id) && resource.data.uid == request.auth.uid
+        allow update: if myrInvitado() && myrIdComun(id) && resource.data.uid == request.resource.data.uid
           && request.resource.data.revision == resource.data.revision + 1 && myrReciboValido(id, request.resource.data);
       }
       function myrTrio(id, d) {
@@ -238,7 +263,7 @@
       function myrEnvio(id, d) {
         return myrIdComun(id)
           && myrCampos(d, ['id','uid','pase','revision','recibo','intento','guardado','origen','respuesta'])
-          && d.id == id && d.uid == request.auth.uid && d.guardado == request.time
+          && d.id == id && myrAutorRespuesta(id, d.uid) && d.guardado == request.time
           && d.origen == 'tarjeta' && myrAutorValido(d) && myrResumenValido(d)
           && myrHash(d.pase) && myrEsGeneral(get(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrPases/$(d.pase)).data)
           && myrRespuestaValida(d.respuesta, false) && myrTrio(id, d);
@@ -246,12 +271,13 @@
       function myrHistorialComun(id, clave, d) {
         let padre = getAfter(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrRespuestas/$(id)).data;
         return myrCampos(d, myrVersionCampos()) && myrUUID(clave) && d.intento == clave
-          && padre.uid == request.auth.uid && d.guardado == request.time && myrMismaVersion(padre, d);
+          && myrAutorRespuesta(id, padre.uid) && d.guardado == request.time && myrMismaVersion(padre, d);
       }
       match /myrRespuestas/{id} {
         allow read: if myrAdminOk();
+        allow get: if myrInvitado() && myrAccesoPersonal(id);
         allow create: if myrInvitado() && request.resource.data.revision == 1 && myrEnvio(id, request.resource.data);
-        allow update: if myrInvitado() && resource.data.uid == request.auth.uid
+        allow update: if myrInvitado() && resource.data.uid == request.resource.data.uid
           && request.resource.data.pase == resource.data.pase
           && request.resource.data.revision == resource.data.revision + 1
           && request.resource.data.recibo != resource.data.recibo
@@ -316,9 +342,9 @@
       }
       function myrPartidaValida(id, d) {
         return myrUUID(id) && myrCampos(d, ['nombre','puntos','golpes','creado'])
-          && myrTexto(d.nombre, 2, 40) && d.nombre.matches('^[^<>\\x00-\\x1F\\x7F]+$')
+          && myrTexto(d.nombre, 2, 120) && d.nombre.matches('^[^<>\\x00-\\x1F\\x7F]+$')
           && d.golpes is int && d.golpes >= 3 && d.golpes <= 12
-          && d.puntos is int && d.puntos > 0 && d.puntos <= 35700 - 2000 * (d.golpes - 3)
+          && d.puntos is int && (d.puntos > 0 || (d.puntos == 0 && d.golpes == 12)) && d.puntos <= 35700 - 2000 * (d.golpes - 3)
           && d.creado == request.time && request.time < timestamp.date(2027, 3, 7) + duration.value(3, 'h');
       }
       match /myrGolfAcceso/{uid} {

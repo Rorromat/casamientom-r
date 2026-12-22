@@ -1,0 +1,166 @@
+"""Actualiza el formulario compartido de las tres tarjetas privadas."""
+from pathlib import Path
+import argparse
+import re
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('fuentes', nargs='?', type=Path, default=Path(__file__).resolve().parent.parent/'privado'/'fuentes')
+
+def cambiar(s, original, nuevo):
+    if s.count(original) != 1:
+        raise ValueError('No se reconoce el formulario: '+original[:50])
+    return s.replace(original, nuevo, 1)
+
+def transformar(s):
+    if 'function mostrarRespuesta(' in s:
+        return aclarar(s)
+    s = cambiar(s, "      if(asiste&&!canciones.length)return error('Recomendanos un tema para la pista.',q('c1'));", "")
+    s = cambiar(s, 'Canción 1 (obligatoria)', 'Canción 1 (opcional)')
+    s = cambiar(s, 'id="c1" maxlength="120" aria-label="Canción 1 (opcional)" placeholder="Tema · artista"', 'id="c1" maxlength="120" aria-label="Canción 1 (opcional)" placeholder="Tema · artista (opcional)"')
+    s, n = re.subn(r'<p>Recomendanos <b>al menos un[^<]*</b>[^<]*</p>', '<p>Si querés, sugerinos hasta tres canciones.</p>', s)
+    assert n == 1
+    s = s.replace('Las que no pueden faltar</legend>', '¿Qué tema te saca a bailar?</legend>')
+    s = cambiar(s, '<fieldset class="campo caja pista" id="pistaSet">', '<details id="opcionesDJ" class="extras"><summary>Sugerir canciones <small>(opcional)</small></summary><fieldset class="campo caja pista" id="pistaSet">')
+    i = s.index('</fieldset>', s.index('id="pistaSet"'))+len('</fieldset>')
+    s = s[:i]+'</details>'+s[i:]
+    s = cambiar(s, '<label class="lbl-ico"><span><span data-ico="mensaje"></span>Un mensaje para nosotros <span class="ayuda">(opcional)</span></span>', '<details id="opcionesMensaje" class="extras"><summary>Dejarnos un mensaje <small>(opcional)</small></summary><label class="lbl-ico"><span class="sr">Tu mensaje</span>')
+    s = cambiar(s, '</textarea></label>','</textarea></label></details>')
+    s = cambiar(s, '<p class="aviso" id="aviso"', '<div class="pie-confirmacion"><p id="faltaEnviar" aria-live="polite"></p><p class="aviso" id="aviso"')
+    s = cambiar(s, '</form>\n    <div id="agendaRSVP"', '</div></form>\n    <div id="agendaRSVP"')
+    s = cambiar(s, "    let conflicto = false;", """    let conflicto = false, ultima = null, proximoIntento, demora = 2500;
+    function accion(){
+      const opcion=campos.namedItem('asiste').value;
+      paso.textContent=revision?'Actualizar confirmación':opcion==='no'?'Confirmar que no voy':'Confirmar asistencia';
+      q('faltaEnviar').textContent=!opcion?'Elegí si vas a poder venir.':revision?'Guardá los cambios para actualizar tu respuesta.':'Falta un paso. Tocá el botón para enviar tu respuesta.';
+    }
+    function completar(r){
+      if(!r)return;
+      if(q('nombre').type!=='hidden')q('nombre').value=r.nombre;
+      q(r.asiste?'a-si':'a-no').checked=true;
+      chips.forEach(c=>c.checked=r.asiste?r.restricciones.includes(c.value):c.id==='d0');
+      q('dietaOtra').value=r.dietaOtra;
+      ['c1','c2','c3'].forEach((n,i)=>campos.namedItem(n).value=r.canciones[i]||'');
+      campos.namedItem('mensaje').value=r.mensaje;
+      q('opcionesDJ').open=!!r.canciones.length;
+      q('opcionesMensaje').open=!!r.mensaje;
+      actualizar();
+    }
+    function mostrarRespuesta(r){
+      ultima=r;
+      pantalla('recibido',r.asiste?'¡Asistencia confirmada!':'Recibimos tu respuesta',
+        r.asiste?'Ya estás en la lista. ¡Nos vemos el 5 de marzo!':'Anotamos que no vas a poder venir. Gracias por avisarnos.',actual);
+      zona.dataset.asiste=r.asiste?'si':'no';
+      if(r.asiste){
+        q('calendarioRSVP').href=q('agendar').href;
+        q('agendaRSVP').hidden=false;
+      }
+    }""")
+    s = cambiar(s, "      paso.textContent = revision ? 'Enviar corrección' : 'Enviar respuesta';", "      accion();")
+    s = cambiar(s, "    function actualizar(){", "    function actualizar(){\n      accion();")
+    s = cambiar(s, "      form.reset();", "      form.reset();\n      q('opcionesDJ').open=q('opcionesMensaje').open=false;")
+    s = cambiar(s, "        if(!d.abierta){sinAcceso('cerrada');return}", """        ultima=d.respuesta||null;
+        if(!d.abierta){
+          if(ultima){
+            mostrarRespuesta(ultima);
+            editar.hidden=true;
+            texto.textContent+=' Las confirmaciones están cerradas.';
+          }else sinAcceso('cerrada');
+          return;
+        }""")
+    s = cambiar(s, "          pantalla('listo');", """          pantalla('listo');
+          if(d.borrador){
+            completar(d.borrador);
+            aviso.textContent='Recuperamos tus datos. Todavía falta enviar tu respuesta.';
+          }""")
+    s = cambiar(s, "        }else{\n          pantalla('recibido','Ya recibimos una respuesta',","""        }else if(ultima){
+          mostrarRespuesta(ultima);
+        }else{
+          pantalla('recibido','Ya recibimos una respuesta',""")
+    a=s.index("      pantalla('recibido',respuesta.asiste?")
+    b=s.index('      mostrar(zona);',a)
+    s=s[:a]+"""      mostrarRespuesta(respuesta);
+"""+s[b:]
+    s=cambiar(s, "      ocupado=true;\n      bloquear(true);", """      ocupado=true;
+      clearTimeout(proximoIntento);
+      bloquear(true);
+      q('faltaEnviar').textContent='Esperá la confirmación antes de cerrar esta página.';""")
+    s=cambiar(s, "        aviso.textContent='Todavía no pudimos confirmar la recepción. Dejá esta página abierta y reintentá con señal. '+contacto;", """        q('faltaEnviar').textContent='';
+        aviso.textContent='Todavía no pudimos verificar el envío. Dejá esta página abierta, vamos a reintentar automáticamente.';
+        proximoIntento=setTimeout(guardar,demora);
+        demora=Math.min(30000,demora*2);""")
+    s=cambiar(s, '      if(d.ok && d.revisionActual===d.revision)', '      demora=2500;\n      if(d.ok && d.revisionActual===d.revision)')
+    s=cambiar(s, "    reintentar.addEventListener('click',guardar);", """    reintentar.addEventListener('click',guardar);
+    window.addEventListener('online',guardar);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)guardar()});""")
+    s=cambiar(s, "      if(!conflicto)limpiar();", "      limpiar();\n      completar(ultima);")
+    s=cambiar(s, "        'Completá todos los datos. La nueva respuesta reemplazará la anterior cuando recibas el comprobante.',actual);", """        ultima?'Revisá tus datos y guardá los cambios. Hasta entonces sigue vigente tu respuesta anterior.':
+        'Completá todos los datos. La nueva respuesta reemplazará la anterior cuando recibas el comprobante.',actual);""")
+    s=cambiar(s, "      mostrar(zona);\n    });\n    cancelar.addEventListener", "      mostrar(q('asisteSet'));\n    });\n    cancelar.addEventListener")
+    s=cambiar(s, "      editar.textContent = tipo === 'conflicto' ? 'Revisar y corregir' : 'Corregir mi respuesta';","      editar.textContent = tipo === 'conflicto' ? 'Revisar y corregir' : ultima?'Actualizar confirmación':'Corregir mi respuesta';")
+    s=cambiar(s, '</head>', ESTILO+'</head>')
+    return aclarar(s)
+
+def aclarar(s):
+    if 'id="eleccionRSVP"' in s:
+        return s
+    s = cambiar(s, '      zona.dataset.estado = tipo;', """      zona.dataset.estado = tipo;
+      const tituloSeccion=zona.closest('#confirmar')?.querySelector('.tit');
+      if(tituloSeccion)tituloSeccion.hidden=tipo==='recibido';
+      const avisoGolf=q('asistenciaGolf');
+      if(avisoGolf)avisoGolf.hidden=tipo!=='listo';
+      else if(tipo==='listo')document.addEventListener('DOMContentLoaded',()=>{const aviso=q('asistenciaGolf');if(aviso)aviso.hidden=zona.dataset.estado!=='listo'},{once:true});""")
+    s = cambiar(s, "      const asiste = campos.namedItem('asiste').value !== 'no';", """      const asiste = campos.namedItem('asiste').value === 'si';""")
+    s = cambiar(s, "      q('faltaEnviar').textContent=!opcion?'Elegí si vas a poder venir.':revision?'Guardá los cambios para actualizar tu respuesta.':'Falta un paso. Tocá el botón para enviar tu respuesta.';", """      q('eleccionRSVP').textContent=!opcion?'':revision?'Guardá los cambios al final del formulario.':'Falta un paso. Tocá «'+paso.textContent+'» al final del formulario.';
+      q('faltaEnviar').textContent=opcion?'':'Elegí si vas a poder venir.';""")
+    s = cambiar(s, "      q('faltaEnviar').textContent='Esperá", "      q('eleccionRSVP').textContent='';\n      q('faltaEnviar').textContent='Esperá")
+    i=s.index('</fieldset>',s.index('id="asisteSet"'))
+    s=s[:i]+'<p id="eleccionRSVP" aria-live="polite"></p>'+s[i:]
+    a=s.index('<p class="privacidad-rsvp">')
+    b=s.index('</p>',a)+4
+    aviso=s[a:b]
+    s=s[:a]+s[b:]
+    s=cambiar(s, '</div></form>\n    <div id="agendaRSVP"', '</div>'+aviso+'</form>\n    <div id="agendaRSVP"')
+    if 'id="juego"' in s:
+        a=s.index('id="juego"')
+        b=s.index('</h2>',a)+len('</h2>')
+        s=s[:b]+'<div id="asistenciaGolf" role="note" hidden>Tu asistencia sigue pendiente. Para avisarnos si venís, completá la confirmación más arriba.</div>'+s[b:]
+    s=cambiar(s, '#f .pie-confirmacion{', """#f #eleccionRSVP,#juego #asistenciaGolf:not([hidden]){margin:12px auto 0;padding:10px 12px;background:#f8eceb;color:#731e36;border-radius:12px;text-align:center;text-wrap:balance;font:500 15px/1.4 Figtree,system-ui,sans-serif}
+#f #eleccionRSVP:empty,#juego #asistenciaGolf[hidden]{display:none!important}
+#f .pie-confirmacion{""")
+    s=cambiar(s, "      zona.dataset.estado='enviando';", "      zona.dataset.estado='enviando';\n      if(q('asistenciaGolf'))q('asistenciaGolf').hidden=true;")
+    return s
+
+ESTILO = """<style>
+#f .extras{border:1px solid #22386a28;border-radius:16px;background:#fffcf7;min-width:0;max-width:100%;color:#22385f}
+#f .extras summary{display:flex;align-items:center;gap:5px;cursor:pointer;min-height:52px;padding:12px 16px;font:600 16px/1.35 Figtree,system-ui,sans-serif;list-style:none;flex-wrap:wrap}
+#f .extras summary::-webkit-details-marker{display:none}
+#f .extras summary::after{content:'+';margin-left:auto;font-size:21px;line-height:1;color:#7a1f38}
+#f .extras[open] summary::after{content:'−'}
+#f .extras summary small{font-size:13px;font-weight:400}
+#f .extras #pistaSet,#f .extras label.lbl-ico{margin:6px 0 0;padding:0 14px 16px;border:0;display:grid;gap:8px;text-align:left}
+#f .extras #pistaSet legend{display:none}
+#f .extras #pistaSet p{margin:0;font-size:15px}
+#f .privacidad-rsvp{font-size:13px;line-height:1.45;text-align:center;margin:0}
+#f .pie-confirmacion{display:grid;justify-items:center;gap:10px;width:100%;text-align:center}
+#f #faltaEnviar{font:500 15px/1.4 Figtree,system-ui,sans-serif;color:#22385f;text-wrap:balance;margin:0}
+#f #faltaEnviar:empty,#f #aviso:empty{display:none}
+#f #enviar,#f #reintentarRSVP{width:100%;max-width:420px;min-height:60px;display:flex;align-items:center;justify-content:center;gap:10px;font:600 19px/1.25 Figtree,system-ui,sans-serif;border:0;border-radius:40px;background:#7a1f38;color:#fffdf8;padding:14px 18px;box-shadow:0 5px 13px #66122d22;margin:0;cursor:pointer}
+#f #enviar:not([disabled]):hover,#f #reintentarRSVP:hover{background:#65142d;color:white}
+#f #enviar[hidden],#f #reintentarRSVP[hidden]{display:none!important}
+#estadoRSVP[data-estado="recibido"]{border-radius:20px;padding:28px 18px;border:1px solid #c4d9cf;background:#f2f8f3;text-align:center}
+#estadoRSVP[data-estado="recibido"] #tituloRSVP{margin:0;color:#1d5a46;text-wrap:balance;font:500 clamp(26px,6vw,34px)/1.17 Lora,Georgia,serif}
+#estadoRSVP[data-estado="recibido"] #tituloRSVP::before{content:'✓';display:grid;place-items:center;margin:0 auto 16px;background:#22644c;color:white;width:46px;height:46px;border-radius:50%;font:600 25px system-ui,sans-serif}
+#estadoRSVP[data-estado="recibido"] #selloRSVP{display:none}
+#estadoRSVP[data-estado="recibido"] #detalleRSVP{color:#21395a;font-size:17px;line-height:1.44}
+#estadoRSVP #comprobanteRSVP,#estadoRSVP #reciboRSVP{font-size:13px;color:#55677a;overflow-wrap:anywhere}
+#estadoRSVP #editarRSVP{background:transparent;border:1px solid #7a1f3866;color:#7a1f38;padding:12px 18px;min-height:46px;font:600 16px/1.25 Figtree,system-ui,sans-serif}
+#estadoRSVP #editarRSVP:not([hidden]){display:inline-flex;align-items:center;justify-content:center}
+#estadoRSVP #editarRSVP:hover{background:#7a1f3812}
+@media(max-width:380px){#f .extras summary{font-size:14px;padding:11px 10px}#f .extras summary small{font-size:12px}}
+</style>"""
+
+fuentes = parser.parse_args().fuentes
+for variante in ('viajes', 'corta', 'confirmar'):
+    p=fuentes/(variante+'.html')
+    p.write_text(transformar(p.read_text()))
+    print(variante+': confirmación actualizada')

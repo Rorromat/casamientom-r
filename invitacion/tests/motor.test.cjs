@@ -169,7 +169,7 @@ test('No se acepta una dieta contradictoria, una canción vacía ni una respuest
   const {enviar, token} = await preparar();
   const e = pedido(token);
   for (const mal of [{nombre:' '}, {asiste:'sí'}, {restricciones:['Ninguna','Otra']},
-      {restricciones:[]}, {restricciones:['A consultar']}, {dietaOtra:''}, {canciones:[]},
+      {restricciones:[]}, {restricciones:['A consultar']}, {dietaOtra:''},
       {canciones:[' ']}, {canciones:['a','b','c','d']}, {mensaje:'x'.repeat(1001)}]) {
     rechazado(await enviar({...e, respuesta:{...e.respuesta,...mal}}), 'invalida');
   }
