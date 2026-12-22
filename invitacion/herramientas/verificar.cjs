@@ -6,7 +6,7 @@ const leer=p=>fs.readFileSync(p,'utf8');
 const normal=p=>fs.lstatSync(p).isFile();
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 const config=JSON.parse(leer(path.join(base,'firebase.json')));
-const habilitados=['index.html','viajes.html','corta.html','confirmar.html','panel.html','panel.js','panel.css','firebase.js','auth.js','motor.js','medios.js','fluidez.js','galeria.js','movil.js','entrada.js','personal.js','marca.svg','portada.jpg','privado'];
+const habilitados=['index.html','viajes.html','corta.html','confirmar.html','panel.html','panel.js','panel.css','firebase.js','auth.js','motor.js','medios.js','fluidez.js','galeria.js','movil.js','pantalla-golf.js','guia-golf.js','entrada.js','personal.js','marca.svg','portada.jpg','privado'];
 function verificar(){
  ok(Object.keys(config).join()==='hosting'&&config.hosting.public==='web'&&!config.hosting.rewrites&&!config.hosting.target&&!config.hosting.site,'Solo se admite Hosting con la carpeta web.');
  ok(fs.lstatSync(web).isDirectory()&&fs.lstatSync(priv).isDirectory(),'Las carpetas deben ser locales.');

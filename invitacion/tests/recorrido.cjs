@@ -99,7 +99,7 @@ function servidor(cifrados){
   const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript; charset=utf-8',
     '.svg':'image/svg+xml','.bin':'application/octet-stream','.json':'application/json'};
   const permitidos=new Set(['index.html','panel.html','viajes.html','corta.html','confirmar.html','panel.css',
-    'auth.js','personal.js','entrada.js','fluidez.js','galeria.js','movil.js','portada.jpg','marca.svg','medios.js','motor.js','panel.js']);
+    'auth.js','personal.js','entrada.js','fluidez.js','galeria.js','movil.js','pantalla-golf.js','guia-golf.js','portada.jpg','marca.svg','medios.js','motor.js','panel.js']);
   return http.createServer((req,res)=>{
     const ruta=req.url.slice(1)||'index.html';
     let salida;

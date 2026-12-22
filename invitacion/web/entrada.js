@@ -54,6 +54,73 @@
    return Object.freeze({enviar,otraPersona});
  }
 
+ // Las dos filas conservan los enlaces de la tarjeta, incluida la fecha que el
+ // formulario asigna a calendarioRSVP al recibir una respuesta afirmativa.
+ function accionesDelDia(){
+   const estilo=document.createElement('style');
+   estilo.id='myr-acciones-dia';
+   estilo.textContent=estiloAcciones;
+   document.head.append(estilo);
+   const icono=trazos=>'<svg width="25" height="25" viewBox="0 0 28 28" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">'+trazos+'</svg>';
+   const corazon='<path fill="var(--corazon)" stroke="none" d="M14 20.6c-.8-.6-4.7-3-4.7-5.1a2.56 2.56 0 0 1 4.7-1.3 2.56 2.56 0 0 1 4.7 1.3c0 2.1-3.9 4.5-4.7 5.1Z"/>';
+   const fecha=icono('<rect x="3.5" y="5" width="21" height="19.5" rx="3.3"/><path d="M3.5 10h21M9 2.6v4.8m10-4.8v4.8"/>'+corazon);
+   const destino=icono('<path d="M22.3 10.7c0 5.7-8.3 12.5-8.3 12.5S5.7 16.4 5.7 10.7a8.3 8.3 0 1 1 16.6 0Z"/><path d="M8.3 21.4c-7.2 1.8-3.1 4.4 5.7 4.4s12.9-2.6 5.7-4.4" stroke-width="1.3"/><g transform="translate(0 -6)">'+corazon+'</g>');
+   const rumbo=icono('<path d="m4 13.2 20-9.1-9.1 20-2.6-8.3Z"/><path d="m12.3 15.8 11.7-11.7"/>');
+   for(const fila of document.querySelectorAll('#dia .cuando .acciones,#agendaRSVP')){
+     const agenda=fila.querySelector('#agendar,#calendarioRSVP');
+     const mapa=fila.querySelector('a[href*="/maps/"]');
+     const waze=fila.querySelector('a[href*="waze.com/"]');
+     if(!agenda||!mapa)continue;
+     fila.classList.add('myr-ubicacion');
+     agenda.innerHTML=fecha+'Agendar';
+     agenda.setAttribute('aria-label','Agendar en Google Calendar');
+     mapa.classList.add('myr-mapa');
+     mapa.innerHTML=destino+'Cómo llegar';
+     mapa.setAttribute('aria-label','Cómo llegar con Google Maps');
+     fila.prepend(agenda,mapa);
+     if(waze){
+       waze.classList.add('myr-waze');
+       waze.innerHTML=rumbo+'Abrir en Waze';
+     }
+   }
+ }
+ const estiloAcciones=`main:not(#papel) #agendaRSVP.myr-ubicacion{
+ --tinta:#22386a;--tinta-9:#182a52;--vino:#7a1f38;--carta:#fffdf8;--rubor:#f0c8cd;--rubor-1:#fbe9eb;
+ background:none;border:0;padding:0
+}
+:is(#papel,main) :is(#dia .acciones,#agendaRSVP).myr-ubicacion:not([hidden]){
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px clamp(8px,2vw,12px);
+ width:100%;max-width:394px;margin:20px auto 0
+}
+:is(#papel,main) :is(#dia .acciones,#agendaRSVP).myr-ubicacion>a{
+ --corazon:var(--vino);display:inline-flex;align-items:center;justify-content:center;
+ min-width:0;min-height:52px;padding:8px 4px;gap:clamp(5px,1.8vw,9px);border-radius:999px;
+ font:600 clamp(14px,3.8vw,16px)/1.2 Figtree,system-ui,sans-serif;text-decoration:none;
+ text-align:center;touch-action:manipulation
+}
+:is(#papel,main) .myr-ubicacion :is(#agendar,#calendarioRSVP){
+ grid-column:auto;justify-self:stretch;border:1.3px solid var(--tinta);color:var(--tinta);background:var(--carta)
+}
+:is(#papel,main) .myr-ubicacion #agendar::before{content:none}
+:is(#papel,main) .myr-ubicacion a svg{flex:none}
+:is(#papel,main) :is(#dia .acciones,#agendaRSVP).myr-ubicacion>.myr-mapa{
+ --corazon:var(--rubor);border:1.3px solid var(--tinta);background:var(--tinta);color:var(--carta)
+}
+:is(#papel,main) #dia .myr-ubicacion>.myr-waze{
+ grid-column:1/-1;justify-self:center;min-height:44px;gap:6px;border:0;color:var(--tinta);font-size:14px
+}
+:is(#papel,main) #dia .myr-waze svg{width:18px;height:18px}
+:is(#papel,main) .myr-ubicacion a:focus-visible{outline:3px solid var(--vino);outline-offset:3px}
+@media (hover:hover){
+ :is(#papel,main) .myr-ubicacion :is(#agendar,#calendarioRSVP):hover{background:var(--rubor-1);text-decoration:none}
+ :is(#papel,main) :is(#dia .acciones,#agendaRSVP).myr-ubicacion>.myr-mapa:hover{background:var(--tinta-9)}
+ :is(#papel,main) #dia .myr-ubicacion>.myr-waze:hover{text-decoration:underline;text-underline-offset:4px}
+}
+@media (max-width:370px){
+ :is(#papel,main) :is(#dia .acciones,#agendaRSVP).myr-ubicacion>a:not(.myr-waze){flex-direction:column;gap:5px;border-radius:16px;min-height:68px}
+}
+`;
+
  // Las tres tarjetas cifradas comparten el formulario. Adaptarlo en memoria
  // mantiene el sobre, la navegación y la música al cambiar de persona.
  function formularioComun(html){
@@ -118,7 +185,9 @@
      const tarjeta=ligera?base:window.MYRMovil(base,variante);
      window.MYRSpark=spark;
      window.MYRSobre?.terminar();
-     document.open();document.write(tarjeta);document.close();
+     document.open();
+     document.addEventListener('myr:formulario',accionesDelDia,{once:true});
+     document.write(tarjeta);document.close();
      window.addEventListener('pagehide',e=>{if(!e.persisted)controller.abort()},{once:false});
    }catch(e){
      if(!activo)return;

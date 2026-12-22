@@ -9,7 +9,7 @@ require('../web/motor.js');
 // Se inyecta únicamente en la copia de ensayo. Los eventos de puntero pasan
 // por los controles del juego y la ronda se cierra mediante el evento de hoyo.
 // No se asignan el contador de golpes, el puntaje ni el resultado final.
-function simularVuelta(tiros=[2,2,2],premios=false){
+function* simularVuelta(tiros=[2,2,2],premios=false,probarPantalla=false){
  if(fase==='portada')cv.click();
  const antes=congelado;
  congelado=true;
@@ -17,8 +17,10 @@ function simularVuelta(tiros=[2,2,2],premios=false){
   for(let i=0;i<tiros.length;i++){
    if(i)siguiente();
    if(fase!=='apuntar'||hi!==i||golpesH!==0)throw Error('Inicio incorrecto del hoyo '+(i+1));
-   const r=cv.getBoundingClientRect();
-   const puntero=(tipo,y)=>cv.dispatchEvent(new PointerEvent(tipo,{pointerId:1,pointerType:'touch',clientX:r.left+r.width/2,clientY:r.top+y*r.height}));
+   const puntero=(tipo,y)=>{
+    const r=cv.getBoundingClientRect();
+    cv.dispatchEvent(new PointerEvent(tipo,{pointerId:1,pointerType:'touch',clientX:r.left+r.width/2,clientY:r.top+y*r.height}));
+   };
    for(let n=1;n<=tiros[i];n++){
     puntero('pointerdown',.5);
     if(!arr)throw Error('No se pudo apuntar en el golpe '+n);
@@ -46,11 +48,56 @@ function simularVuelta(tiros=[2,2,2],premios=false){
      tickJuego();
     }
     if(fase!=='apuntar'||hi!==i||golpesH!==n||resultados.length!==i||final)throw Error('El hoyo '+(i+1)+' se cerró sin embocar tras el golpe '+n);
+    // Dejar la pelota quieta tras el primer tiro mientras se cambia de vista.
+    if(probarPantalla&&i===0&&n===1)yield;
    }
   }
   if(fase!=='fin')throw Error('Falta el cierre de la vuelta');
   return {golpes:final.golpes,puntos:final.puntos,hoyos:resultados.map(({golpes,base,bono,anillos,cadena,puntos})=>({golpes,base,bono,anillos,cadena,puntos}))};
  }finally{congelado=antes}
+}
+async function probarGuia(page){
+ const ayuda=page.locator('#juego .cancha .jf-acciones .jf-ayuda');
+ const manual=page.locator('dialog#jf-manual');
+ async function pagina(numero){
+  await manual.locator('[data-guia-pagina="'+numero+'"]').waitFor({state:'visible'});
+  assert.equal(await manual.locator('[data-guia-pagina]:visible').count(),1);
+ }
+ await ayuda.click();
+ await pagina(1);
+ await manual.locator('[data-guia-siguiente]').click();
+ await pagina(2);
+ await manual.locator('[data-guia-anterior]').click();
+ await pagina(1);
+ await manual.locator('[data-guia-cerrar]').click();
+ await manual.waitFor({state:'hidden'});
+ await ayuda.click();
+ await manual.locator('[data-guia-siguiente]').click();
+ await pagina(2);
+ await manual.locator('[data-guia-listo]').click();
+ await manual.waitFor({state:'hidden'});
+}
+
+async function cambiarPantalla(page){
+ const ampliar=page.locator('#juego .cancha .jf-acciones .jf-ampliar');
+ const pantalla=page.locator('#juego dialog#jf-pantalla[open]');
+ const original=await page.locator('#juego .cancha canvas').elementHandle();
+ const inicio=await page.evaluate(()=>estadoGolfQA());
+ assert.equal(inicio.fase,'apuntar');
+ assert.equal(inicio.golpes,1);
+ async function comprobar(cancha){
+  await cancha.waitFor({state:'visible'});
+  assert(await cancha.evaluate((canvas,anterior)=>canvas===anterior,original),'Debe conservar el mismo canvas');
+  assert.deepEqual(await page.evaluate(()=>estadoGolfQA()),inicio,'Cambiar la vista reinició la partida');
+ }
+ await ampliar.click();
+ await comprobar(pantalla.locator('.cancha canvas'));
+ await pantalla.locator('.jf-salir').click();
+ await pantalla.waitFor({state:'detached'});
+ await comprobar(page.locator('#juego .cancha canvas'));
+ await ampliar.click();
+ await comprobar(pantalla.locator('.cancha canvas'));
+ await original.dispose();
 }
 async function prepararGolf(dir){
  const fuentes=path.join(dir,'privado/fuentes'),herramientas=path.join(dir,'herramientas');
@@ -69,7 +116,13 @@ async function prepararGolf(dir){
    const b64=html.match(/import\('data:text\/javascript;base64,([\w+/=]+)'\).*?iniciarJuego/)[1];
    const js=Buffer.from(b64,'base64').toString().replace(
     '  if (fin) fin.hidden = true;',
-    ()=>'  window.finQA = '+simularVuelta.toString()+';\n  if (fin) fin.hidden = true;'
+    ()=>`  window.finQA = (...args)=>{
+      const vuelta=(${simularVuelta.toString()})(...args);
+      window.continuarQA=()=>vuelta.next().value;
+      return window.continuarQA();
+    };
+    window.estadoGolfQA=()=>({fase,hoyo:hi,golpes:golpesH,x:S.x,y:S.y,puntos:totalPuntos()});
+    if (fin) fin.hidden = true;`
    );
    assert(js.includes('window.finQA'));
    fs.writeFileSync(ruta,html.replace(b64,Buffer.from(js).toString('base64')));
@@ -92,6 +145,13 @@ async function prepararGolf(dir){
   const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
   const errores=[];page.on('pageerror',e=>errores.push(e.message));
   await page.addInitScript(()=>{Date.now=()=>Date.parse('2026-12-20T12:00:00Z');HTMLMediaElement.prototype.play=async()=>{};window.AudioContext=undefined;window.webkitAudioContext=undefined});
+  // Viajes simula navegadores móviles sin la API nativa. Corta conserva la API de Chromium.
+  await page.addInitScript(()=>{
+   if(location.pathname.endsWith('/viajes.html')){
+    for(const key of ['requestFullscreen','webkitRequestFullscreen','webkitRequestFullScreen'])
+      Object.defineProperty(Element.prototype,key,{configurable:true,value:undefined});
+   }
+  });
   await page.route(/^https?:/,r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
   let corte=false,perderAcuse=false;
   await page.exposeFunction('almacenQA',async(...args)=>{
@@ -106,7 +166,7 @@ async function prepararGolf(dir){
     await page.goto(origin+'/'+v+'.html'+hash);
     await page.waitForSelector('#estadoRSVP',{state:'attached'});
     await page.click('#solo');await page.waitForSelector('#sobre.abierto',{state:'attached'});
-    await page.locator('#juego canvas').scrollIntoViewIfNeeded();
+    await page.locator('#juego .cancha canvas').scrollIntoViewIfNeeded();
     await page.waitForFunction(()=>typeof window.finQA==='function');
   }
   const estado=s=>page.waitForSelector('#rkRespuesta[data-estado='+s+']');
@@ -114,8 +174,12 @@ async function prepararGolf(dir){
   const ana='Ana Muñoz $&',sol='Sol Pérez';
   await abrir('viajes',ana,1);
   assert.equal(await page.locator('#rk-nombre,.guardar button').count(),0);
+  await probarGuia(page);
+  await page.evaluate(()=>finQA([10,11,12],true,true));
+  await cambiarPantalla(page);
   perderAcuse=true;
-  const larga=await page.evaluate(()=>finQA([10,11,12],true));
+  const larga=await page.evaluate(()=>continuarQA());
+  await page.locator('#juego dialog#jf-pantalla[open]').waitFor({state:'detached'});
   assert.deepEqual(larga.hoyos,[10,11,12].map(golpes=>({golpes,base:0,bono:50,anillos:250,cadena:50,puntos:350})));
   assert.equal(larga.golpes,33);assert.equal(larga.puntos,1050);
   assert.match(await page.locator('#juego [data-res]').innerText(),/33 golpes/);
@@ -131,7 +195,13 @@ async function prepararGolf(dir){
   await estado('pendiente');assert.equal(await pendientes(),1);
   await page.click('#juego .otra');
   await abrir('corta',sol,2);corte=false;
-  const sinBonos=await page.evaluate(()=>finQA([10,10,10]));
+  await page.evaluate(()=>finQA([10,10,10],false,true));
+  await cambiarPantalla(page);
+  const sinBonos=await page.evaluate(()=>continuarQA());
+  await page.locator('#juego dialog#jf-pantalla[open]').waitFor({state:'detached'});
+  await page.locator('#juego .otra').waitFor({state:'visible'});
+  assert.deepEqual(await page.locator('#juego button:visible').allTextContents(),['Jugar de nuevo']);
+  console.log('OK guía, cancha ampliada y normal con la misma partida, salida al finalizar y un solo botón de reinicio.');
   assert.equal(sinBonos.puntos,0);assert.equal(sinBonos.golpes,30);
   await estado('guardado');assert.equal(await pendientes(),1);
   assert.equal((await db.list('myrGolf')).length,2);

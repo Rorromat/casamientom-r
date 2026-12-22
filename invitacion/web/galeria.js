@@ -68,27 +68,107 @@
       alMostrar();
     }
 
-    // Cada gesto invalida la descarga anterior. Al pasar rápido entre fotos
-    // una descarga lenta nunca puede reemplazar la foto actualmente elegida.
-    let turno=0;
+    // El álbum de la historia y el mosaico son independientes. Cada miniatura
+    // del mosaico tiene su propio segmento y se abre en su posición original.
+    const progreso=document.createElement('div'),cabecera=document.createElement('div');
+    progreso.className='lb-progreso';
+    progreso.setAttribute('aria-hidden','true');
+    const segmentos=FOTOS.map(()=>progreso.appendChild(document.createElement('span')));
+    cabecera.className='lb-encabezado';
+    cabecera.innerHTML='<span>Mili <i>&amp;</i> Rorro</span>';
+    lbC.setAttribute('aria-live','polite');
+    lbC.setAttribute('aria-atomic','true');
+    cabecera.append(lbC);
+    const mensaje=document.createElement('div');
+    mensaje.className='lb-aviso';
+    mensaje.setAttribute('role','status');
+    lb.append(progreso,cabecera,mensaje);
+    lbImg.draggable=false;
+    for(const [selector,trazo] of [['.lb-x','M5 5l14 14M19 5L5 19'],['.lb-p','M15 5l-7 7 7 7'],['.lb-n','M9 5l7 7-7 7']]){
+      lb.querySelector(selector).innerHTML='<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+trazo+'"/></svg>';
+    }
+
+    // Usar un solo gesto por foto. Si el navegador sintetiza un clic después
+    // del deslizamiento, se descarta hasta que empiece un gesto nuevo.
+    let dedo=null,deslizado=false;
+    const conZoom=()=>window.visualViewport?.scale>1.02;
+    function tocar(x){
+      const r=lb.getBoundingClientRect();
+      verFoto(lbI+(x<r.left+r.width/2?-1:1));
+    }
+    lb.addEventListener('pointerdown',()=>{deslizado=false});
+    lb.addEventListener('touchstart',e=>{
+      deslizado=false;
+      dedo=e.touches.length===1?e.touches[0]:null;
+    },{passive:true});
+    lb.addEventListener('touchcancel',()=>{dedo=null},{passive:true});
+    lb.addEventListener('touchend',e=>{
+      const inicio=dedo;
+      dedo=null;
+      if(!inicio||e.touches.length||conZoom())return;
+      const dx=e.changedTouches[0].clientX-inicio.clientX;
+      const dy=e.changedTouches[0].clientY-inicio.clientY;
+      // Algunos navegadores omiten el clic inmediatamente después de un
+      // swipe. Resolver el toque al levantar el dedo y cancelar su clic nativo.
+      if(Math.hypot(dx,dy)<12&&e.cancelable){
+        e.preventDefault();
+        const boton=e.target.closest('button');
+        if(boton)boton.click();
+        else if(!e.target.closest('.lb-progreso'))tocar(inicio.clientX);
+        return;
+      }
+      if(e.target.closest('.lb-x')||Math.abs(dx)<=Math.max(42,Math.abs(dy)*1.3))return;
+      deslizado=true;
+      if(e.cancelable)e.preventDefault();
+      verFoto(lbI+(dx<0?1:-1));
+    },{passive:false});
+    lb.addEventListener('click',e=>{
+      if(deslizado&&e.detail){e.stopPropagation();return}
+      if(e.target.closest('button,.lb-progreso')||conZoom())return;
+      tocar(e.clientX);
+    },true);
+    lb.addEventListener('keydown',e=>{
+      if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
+      e.preventDefault();
+      verFoto(lbI+(e.key==='ArrowRight'?1:-1));
+    });
+
+    // Una descarga lenta nunca puede reemplazar una foto elegida después.
+    let turno=0,origen=null;
     lb.addEventListener('close',()=>{
       if(lb.open)return;
       turno++;
+      dedo=null;
+      deslizado=false;
       lbImg.removeAttribute('src');
       lbImg.style.visibility='hidden';
+      lb.style.removeProperty('--fondo-foto');
+      origen?.focus({preventScroll:true});
+      origen=null;
     });
-    async function ampliar(im,numeracion){
+    async function ampliar(indice){
       const actual=++turno;
-      const mini=im.getAttribute('src');
+      if(!lb.open)origen=FOTOS[indice];
+      const im=FOTOS[indice].querySelector('img'),mini=im.getAttribute('src');
+      segmentos.forEach((s,i)=>{
+        s.classList.toggle('vista',i<indice);
+        if(i===indice)s.setAttribute('aria-current','true');
+        else s.removeAttribute('aria-current');
+      });
+      lbC.textContent=(indice+1)+' de '+segmentos.length;
       lbImg.alt=im.alt;
-      lbC.textContent=numeracion;
-      if(mini){
-        lbImg.src=mini;
+      const presentar=url=>{
+        if(lbImg.getAttribute('src')!==url)lbImg.src=url;
         lbImg.style.visibility='';
-      }else{
+        lb.style.setProperty('--fondo-foto','url("'+(mini||url)+'")');
+        mensaje.textContent='';
+      };
+      if(mini)presentar(mini);
+      else{
         lbImg.style.visibility='hidden';
         lbImg.removeAttribute('src');
-        lbC.textContent=numeracion+' · Cargando…';
+        lb.style.removeProperty('--fondo-foto');
+        mensaje.textContent='Cargando…';
         mostrar(im,1);
       }
       try{
@@ -100,16 +180,15 @@
           if(foto.decode)await foto.decode();
         }
         if(actual!==turno||!lb.open)return;
-        lbImg.src=url;
-        lbImg.style.visibility='';
-        lbC.textContent=numeracion;
+        presentar(url);
+        if(!ahorro){
+          mostrar(FOTOS[(indice+1)%FOTOS.length].querySelector('img'),3);
+          mostrar(FOTOS[(indice+FOTOS.length-1)%FOTOS.length].querySelector('img'),3);
+        }
       }catch{
         if(actual!==turno||!lb.open)return;
-        if(im.getAttribute('src')){
-          lbImg.src=im.src;
-          lbImg.style.visibility='';
-          lbC.textContent=numeracion;
-        }else lbC.textContent=numeracion+' · Revisá tu conexión y volvé a abrir la foto.';
+        if(im.getAttribute('src'))presentar(im.src);
+        else mensaje.textContent='Revisá tu conexión y volvé a abrir la foto.';
       }
     }
 
@@ -169,7 +248,12 @@
         }
         estado.replaceChildren();
         try{await modulo.iniciarJuego(destino,api)}
-        catch{estado.textContent='No se pudo iniciar el juego en este dispositivo.'}
+        catch{estado.textContent='No se pudo iniciar el juego en este dispositivo.';return}
+        // Cargar los controles solo al llegar al juego. La cancha permanece
+        // jugable si hay un corte al pedir la guía o la pantalla ampliada.
+        const controles=await Promise.allSettled([import('/pantalla-golf.js'),import('/guia-golf.js')]);
+        if(controles[0].status==='fulfilled')controles[0].value.instalarPantalla(destino);
+        if(controles[1].status==='fulfilled')window.MYRGuiaGolf(destino);
       };
       new IntersectionObserver((es,o)=>{
         if(es.some(e=>e.isIntersecting)){o.disconnect();iniciar()}
@@ -181,11 +265,83 @@
     return {activar,ampliar,juego};
   }
 
+  // Visor del mosaico. La foto completa va sobre una copia difusa de la
+  // miniatura, sin recortar los bordes ni hacer otra petición de red.
+  const estiloVisor=`<style id="myr-visor">
+    #lb[open]{
+      --arriba:max(12px,env(safe-area-inset-top,0px));
+      --izq:max(14px,env(safe-area-inset-left,0px));
+      --der:max(14px,env(safe-area-inset-right,0px));
+      --abajo:max(12px,env(safe-area-inset-bottom,0px));
+      position:fixed;inset:0;margin:0;width:100%;height:100vh;height:100dvh;
+      box-sizing:border-box;display:grid;grid-template: minmax(0,1fr) / minmax(0,1fr);
+      padding:calc(var(--arriba) + 61px) 0 var(--abajo);isolation:isolate;
+      overflow:hidden;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;
+      user-select:none;-webkit-user-select:none;background:#0a1120;color:#fffbf2
+    }
+    #lb[open]::before,#lb[open]::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
+    #lb[open]::before{
+      background:var(--fondo-foto,none) center / cover no-repeat;
+      inset:-45px;filter:blur(28px);opacity:.54
+    }
+    #lb[open]::after{background:linear-gradient(180deg,#060b18c9,transparent 27%,transparent 72%,#060b1866)}
+    #lb[open] img{
+      display:block;object-fit:contain;max-width:100%;max-height:100%;width:100%;height:100%;
+      min-width:0;min-height:0;border-radius:0;box-shadow:none;-webkit-touch-callout:none;cursor:pointer
+    }
+    #lb .lb-progreso{
+      position:absolute;top:var(--arriba);left:var(--izq);right:var(--der);
+      display:flex;align-items:center;gap:clamp(3px,.75vw,6px);height:4px
+    }
+    #lb .lb-progreso span{height:3px;border-radius:3px;flex:1;background:#fff9ed52}
+    #lb .lb-progreso .vista{background:#fff9ede6}
+    #lb .lb-progreso [aria-current=true]{flex:1.7;height:4px;background:#ffda91;box-shadow:0 0 8px #ffda9155}
+    #lb .lb-encabezado{
+      position:absolute;top:calc(var(--arriba) + 10px);left:calc(var(--izq) + 3px);
+      display:flex;align-items:center;gap:12px;height:44px;pointer-events:none;
+      font:italic 500 clamp(19px,4vw,23px)/1.2 Lora,Georgia,serif;color:#fffaf0
+    }
+    #lb .lb-encabezado i{color:#ffda91}
+    #lb .lb-encabezado .lb-c{
+      position:static;display:flex;align-items:center;gap:12px;letter-spacing:.035em;
+      font:500 13px/1.2 Figtree,sans-serif;font-variant-numeric:tabular-nums;color:#fffbf2e6
+    }
+    #lb .lb-c::before{content:"";width:3px;height:3px;border-radius:50%;background:currentColor}
+    #lb[open] button{
+      display:grid;place-items:center;position:absolute;width:46px;height:46px;
+      padding:0;margin:0;border:0;background:transparent;color:inherit;
+      touch-action:pan-y pinch-zoom;outline-offset:1px;-webkit-tap-highlight-color:transparent
+    }
+    #lb[open] button svg{display:block;pointer-events:none;filter:drop-shadow(0 1px 3px #0008)}
+    #lb[open] .lb-x{top:calc(var(--arriba) + 9px);right:calc(var(--der) - 7px)}
+    #lb[open] .lb-p,#lb[open] .lb-n{top:calc(50% - 23px);bottom:auto;background:#09122361;border:1px solid #ffffff38}
+    #lb[open] .lb-p{left:var(--izq)}
+    #lb[open] .lb-n{right:var(--der)}
+    #lb[open] button:focus-visible{outline:2px solid #ffda91}
+    #lb[open] button:active{background:#fff3}
+    #lb .lb-aviso{position:absolute;top:50%;left:10%;right:10%;text-align:center;font:500 16px Figtree,sans-serif;pointer-events:none}
+    @media (hover:hover){#lb[open] button:hover{background:#fff3}}
+    @media (pointer:coarse),(max-width:660px){
+      #lb[open] .lb-p,#lb[open] .lb-n{background:none;border:0}
+      #lb[open] .lb-p{left:calc(var(--izq) - 12px)}
+      #lb[open] .lb-n{right:calc(var(--der) - 12px)}
+      #lb[open] .lb-p svg,#lb[open] .lb-n svg{width:20px;opacity:.8}
+    }
+    @media (prefers-reduced-motion:no-preference) and (pointer:coarse){
+      #lb[open] :is(.lb-p,.lb-n):not(:focus-visible):not(:active) svg{animation:ocultarFlechas 2.4s both}
+      @keyframes ocultarFlechas{0%,65%{opacity:.86}100%{opacity:0}}
+    }
+    @media (max-height:500px) and (orientation:landscape){
+      #lb[open]{padding:calc(var(--arriba) + 10px) calc(var(--der) + 38px) var(--abajo) calc(var(--izq) + 38px)}
+      #lb .lb-encabezado>span:first-child,#lb .lb-c::before{display:none}
+      #lb .lb-encabezado .lb-c{font-size:12px;text-shadow:0 1px 3px #000}
+    }
+  </style>`;
+
   window.MYRGaleria=(html,variante)=>{
     if(variante!=='viajes'&&variante!=='corta')return html;
     const larga=variante==='viajes';
     const posponer='style="visibility:hidden" data-foto="';
-    const coleccion=larga?'coleccion':'FOTOS';
     const aplicar=(patron,texto)=>{
       const resultado=html.replace(patron,()=>texto);
       if(html===resultado)throw Error('integridad');
@@ -214,8 +370,13 @@
     }
     else aplicar(`src="'+fotosNuevas[nombre]+'"`, `${posponer}'+fotosNuevas[nombre]+'"`);
     aplicar('<video src="myr-m-'+(larga?32:20)+'" playsinline controls','<video data-video="myr-m-'+(larga?32:20)+'" playsinline controls');
+    aplicar('<dialog id="lb"',estiloVisor+'<dialog id="lb"');
+    // Ambos relatos comparten el mismo visor. El video conserva su gesto
+    // de cerrar al tocar el fondo, mientras que en las fotos se navega.
+    aplicar('if (e.target === d) d.close();','if (d!==lb && e.target===d) d.close();');
+    aplicar(/let (?:gestoFoto|tx0) = null;\s*lb\.addEventListener\('touchstart'[\s\S]*?(?=\/\* fotos: se bajan)/,'');
     aplicar(/function verFoto\(i\)\{[\s\S]*?\}(?=\r?\n(?:function trabar|const tactil))/,
-      'function verFoto(i){const fotos='+coleccion+';lbI=(i+fotos.length)%fotos.length;galeriaMYR.ampliar(fotos[lbI].querySelector("img"),(lbI+1)+" de "+fotos.length)}');
+      'function verFoto(i){lbI=(i+FOTOS.length)%FOTOS.length;galeriaMYR.ampliar(lbI)}');
     aplicar(/function precargarFotos\(\)\{ FOTOS\.forEach[^\n]+/,
       'const galeriaMYR=('+montarGaleria.toString()+')();\nfunction precargarFotos(){galeriaMYR.activar()}');
     aplicar(/^\$\('#verDC'\)\.addEventListener\('click', [^\n]+/m,'');

@@ -74,6 +74,65 @@ async function controles(p){
     }).map(b=>b.id));
   assert.deepEqual(fallos,[],'Hay controles de apertura pequeños o fuera de pantalla');
 }
+async function deslizarIzquierda(p,visible){
+  const rect=await visible.boundingBox(),cdp=await p.context().newCDPSession(p);
+  try{
+    const gesto=(type,x)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:
+      x==null?[]:[{x:rect.x+x*rect.width,y:rect.y+rect.height/2}]});
+    await gesto('touchStart',.75);await gesto('touchMove',.3);await gesto('touchEnd');
+  }finally{await cdp.detach()}
+}
+
+async function visorDeFotos(p,total){
+  const miniaturas=p.locator('#fotos .ft'),visor=p.locator('#lb'),imagen=visor.locator('img');
+  const barras=visor.locator('.lb-progreso > span');
+  assert.equal(await miniaturas.count(),total);
+  async function comprobar(i){
+    // La versión corta tiene los alt vacíos. Identificar la imagen real también
+    // comprueba que una descarga tardía no haya desplazado a la elegida.
+    await p.waitForFunction(async i=>{
+      const mini=document.querySelectorAll('#fotos .ft img')[i],foto=document.querySelector('#lb[open] img');
+      if(!foto?.complete||foto.naturalWidth<2)return false;
+      const url=await window.MYRSpark.archivo(mini.dataset.full||mini.dataset.foto,1);
+      return foto.currentSrc===url&&foto.alt===mini.alt;
+    },i);
+    assert.equal(await barras.count(),total,'Una barra por miniatura');
+    assert.equal(await visor.locator('.lb-progreso > span[aria-current="true"]').count(),1);
+    assert.equal(await barras.nth(i).getAttribute('aria-current'),'true','El indicador debe seguir a la foto '+(i+1));
+    assert(await barras.nth(i).isVisible(),'La barra activa tiene que verse');
+  }
+  async function abrir(i){
+    const mini=miniaturas.nth(i);
+    await mini.scrollIntoViewIfNeeded();
+    await p.waitForFunction(i=>document.querySelectorAll('#fotos .ft img')[i].naturalWidth>1,i);
+    await mini.tap({trial:true});
+    const y=await p.evaluate(()=>scrollY);
+    await mini.tap();
+    await visor.waitFor({state:'visible'});
+    await comprobar(i);
+    return y;
+  }
+  async function cerrar(y){
+    await visor.locator('.lb-x').tap();
+    await visor.waitFor({state:'hidden'});
+    await p.waitForFunction(y=>Math.abs(scrollY-y)<=2&&!document.querySelector('#lb').open,y);
+  }
+  async function tocar(fraccion){
+    const r=await imagen.boundingBox();
+    await p.touchscreen.tap(r.x+r.width*fraccion,r.y+r.height/2);
+  }
+  const inicio=await abrir(0);
+  await tocar(.73);await comprobar(1);
+  await tocar(.27);await comprobar(0);
+  await visor.locator('.lb-p').tap();await comprobar(total-1);
+  await visor.locator('.lb-n').tap();await comprobar(0);
+  await deslizarIzquierda(p,imagen);await comprobar(1);
+  await cerrar(inicio);
+  const otra=await abrir(Math.floor(total/2));
+  await cerrar(otra);
+  console.log('OK visor de '+total+' fotos, barras, toque a ambos lados, deslizamiento y cierre sin perder la posición.');
+}
+
 async function abrirCompleta(ctx){
   const q=await pagina(ctx,{demora:true}),{p}=q;
   try{
@@ -130,18 +189,7 @@ async function abrirCompleta(ctx){
   await p.tap('#dcv .lb-x');
   await p.waitForFunction(()=>!document.querySelector('#dcv').open&&document.querySelector('#dcv video').paused);
   await seccion('fotos');
-  await p.waitForFunction(()=>document.querySelector('.ft img').naturalWidth>1);
-  await p.tap('.ft[data-i="0"]');
-  await p.waitForSelector('#lb[open]');
-  await p.waitForFunction(()=>document.querySelector('#lb img').naturalWidth>1);
-  const anterior=await p.locator('#lb img').getAttribute('src');
-  await p.tap('#lb .lb-n');
-  await p.waitForFunction(prev=>{
-    const img=document.querySelector('#lb img');
-    return img.naturalWidth>1&&img.getAttribute('src')!==prev&&
-      img.alt===document.querySelector('.ft[data-i="1"] img').alt;
-  },anterior);
-  await p.tap('#lb .lb-x');
+  await visorDeFotos(p,14);
   assert.equal(await p.locator('a[href="#confirmar"]').count(),0);
   await p.locator('#confirmar').scrollIntoViewIfNeeded();
   await p.fill('#nombre','Nombre de ensayo');
@@ -170,6 +218,12 @@ async function reintento(ctx){
   await p.tap('#solo');
   await p.waitForSelector('#sobre.abierto',{state:'attached'});
   await p.waitForFunction(()=>scrollY>0);
+  await p.tap('#papel .nav a[href="#fotos"]');
+  await p.waitForFunction(()=>{
+    const top=document.querySelector('#fotos').getBoundingClientRect().top;
+    return top>=0&&top<innerHeight/4;
+  });
+  await visorDeFotos(p,15);
   await encaja(p);
   assert.deepEqual(q.errores,[]);
   console.log('OK corte de conexión, acceso liviano y reintento en pantalla de 320 px con movimiento reducido.');
@@ -228,12 +282,7 @@ async function albumDeRecuerdos(p){
   await barras.nth(2).tap();await comprobar(3);
 
   // Un deslizamiento real en Chromium no debe sumar otro avance por el clic de compatibilidad.
-  const rect=await visible.boundingBox(),cdp=await p.context().newCDPSession(p);
-  try{
-    const gesto=(type,x)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:
-      x==null?[]:[{x:rect.x+x*rect.width,y:rect.y+rect.height/2}]});
-    await gesto('touchStart',.75);await gesto('touchMove',.3);await gesto('touchEnd');
-  }finally{await cdp.detach()}
+  await deslizarIzquierda(p,visible);
   await comprobar(4);
   await pausa.tap();
   assert.equal(await pausa.getAttribute('aria-pressed'),'false');
