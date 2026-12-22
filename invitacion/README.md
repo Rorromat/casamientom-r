@@ -18,6 +18,7 @@ Paquete de la tarjeta Firebase integrado desde `MYR-Spark (5).zip`. El organizad
 ## Confirmaciones, privacidad y golf
 
 - La tarjeta deja marcada «Ninguna» cuando se quita la última restricción y señala en el mismo campo si falta aclarar «Otra». Al volver a una tarjeta con comprobante, comprueba si hubo cambios desde otro dispositivo.
+- Al volver de un enlace externo, las dos versiones recuperan el botón a la misma altura con el sobre abierto. Por si el navegador vuelve a crear la página, la entrada del historial guarda el acceso y el borrador cifrados. La clave de sesión se guarda en la pestaña al salir y se elimina al regresar. Si se descartan tanto esa sesión como la memoria, hace falta volver al enlace original.
 - La recarga de una pestaña conserva el acceso en memoria hasta 15 minutos mediante SharedWorker. Si el navegador no lo admite o finaliza el proceso, se puede usar el enlace original. El comprobante guardado sigue disponible.
 - El organizador actualiza el padrón cuando el servidor confirma un alta. Una respuesta personal desvinculada manualmente conserva la marca de revisión hasta que la asocien de nuevo. La configuración privada de los enlaces queda fuera de la sincronización general y de la exportación JSON.
 - El ranking usa el índice de puntos, golpes y fecha definido en `firestore.indexes.json`. Los récords personales quedan separados por invitación. En la cancha se puede jugar con las flechas, Espacio y Enter.
@@ -53,6 +54,7 @@ El despliegue de reglas usa `firebase.reglas.json`. Hay que integrar `myr.fragme
 ```
 node --test --test-concurrency=1 tests/motor.test.cjs tests/medios.test.cjs tests/portada.test.cjs tests/publicar.test.cjs tests/personal.test.cjs tests/golf-ranking.test.cjs
 CHROME_PATH=/usr/bin/chromium node tests/personal-recorrido.cjs
+CHROME_PATH=/usr/bin/chromium node tests/regreso.cjs
 CHROME_PATH=/usr/bin/chromium node tests/recorrido.cjs
 CHROME_PATH=/usr/bin/chromium node tests/golf-recorrido.cjs
 ```

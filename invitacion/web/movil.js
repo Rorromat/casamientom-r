@@ -6,6 +6,7 @@
  function puente(){
    const estado=window.MYRSobre;
    if(!estado)return;
+   if(estado.regresar)document.documentElement.classList.add('myr-regresando');
    function guardar(e){
      const boton=e.target.closest?.('#musicaFondo,#lacre,#solo,#env');
      if(!boton)return;
@@ -23,6 +24,7 @@
      if(estado.listo)return;
      const b=document.querySelector('#solo');
      if(!b)return;
+     document.documentElement.classList.remove('myr-regresando');
      b.textContent='Confirmar sin fotos';
      estado.entregar();
      b.addEventListener('click',()=>window.MYRSpark.simple(),{once:true});
@@ -60,7 +62,10 @@
      mando.title=!elegida?'Activar música':espera?'Música en espera · Desactivar':'Silenciar música';
    }
    function fuente(){
-     if(!cargando)cargando=window.MYRSpark.archivo(medio,1).then(url=>{pista.src=url})
+     if(!cargando)cargando=window.MYRSpark.archivo(medio,1).then(url=>{
+       pista.src=url;
+       if(estado?.tiempo>0)pista.currentTime=estado.tiempo;
+     })
         .catch(e=>{cargando=null;throw e});
      return cargando;
    }
@@ -298,7 +303,15 @@ html.en-historia,html.en-historia body{overflow-anchor:none}
      h=h.replace(/\.sobre-fondo svg(?:\+svg)?\{[^}]*\}/g,'');
      h=h.replace(/<div class="sobre-fondo" aria-hidden="true">[\s\S]*?<\/div>/,()=>'<script>document.currentScript.replaceWith(window.MYRSobre.paisaje);delete window.MYRSobre.paisaje;</script>');
    }
-   cambiar('<head>','<head><script>('+puente.toString()+')();</script>');
+   cambiar('<head>','<head><style>html.myr-regresando body{opacity:0}html.myr-regresando{background:#fffaf1}</style><script>('+puente.toString()+')();</script>');
+   // Omitir el desplazamiento animado a la primera sección al regresar de otra app.
+   cambiar('if (saltar) irDatos(); else lacre.blur();',`
+     if(saltar&&window.MYRSobre?.regresar){
+       ${larga?'destinoHistoria=N;':''}
+       papel.inert=false;
+       window.MYRSobre.regresar();
+       delete window.MYRSobre.regresar;
+     }else if(saltar)irDatos();else lacre.blur();`);
    const medidasSobre=document.getElementById('myr-medidas-sobre');
    if(medidasSobre)cambiar('</head>',medidasSobre.outerHTML+'</head>');
    cambiar('</head>', '<style>.env{animation:none!important}#sobre .lacre,#sobre button{touch-action:manipulation}#sobre .sobre-tit small{white-space:nowrap;column-gap:clamp(6px,3svh,14px)} @media(max-width:760px){input:not([type=radio]):not([type=checkbox]),textarea,select{font-size:16px!important}}</style></head>');

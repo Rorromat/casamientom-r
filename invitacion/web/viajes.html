@@ -349,9 +349,21 @@ M259 581V494Q259 462 300 437Q341 462 341 494V581Z"/>
   'use strict';
   const q=id=>document.getElementById(id);
   const plantilla=q('inicioPlantilla');
-  const recarga=!location.hash&&history.state?.myrRef&&performance.getEntriesByType('navigation')[0]?.type==='reload';
+  const mismaEntrada=!location.hash&&history.state?.myrRef;
+  const regreso=mismaEntrada&&history.state.myrRegreso;
+  const recarga=regreso||mismaEntrada&&['reload','back_forward'].includes(performance.getEntriesByType('navigation')[0]?.type);
   if(!recarga&&!/^#i=[a-zA-Z0-9_-]{43}(?:&p=[A-Za-z0-9_-]{22}&n=[A-Za-z0-9_-]{1,640})?$/.test(location.hash)){
     plantilla.remove();
+    return;
+  }
+  if(regreso){
+    plantilla.remove();
+    // La carta está después de este script. Actualizarla antes de que carguen
+    // los scripts diferidos, sin mostrar el aviso de enlace incompleto.
+    document.addEventListener('readystatechange',()=>{
+      q('titulo').textContent='Volviendo a tu invitación…';
+      q('mensaje').textContent='';
+    },{once:true});
     return;
   }
   plantilla.replaceWith(plantilla.content);

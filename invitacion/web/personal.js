@@ -42,17 +42,65 @@
    memoria??=new SharedWorker('/personal.js',{name:'myr-recarga',extendedLifetime:true});
    return memoria.port;
  }
- function recordar(hash){
-   try{
-     const ref=hex(crypto.getRandomValues(new Uint8Array(16)));
-     puerto().postMessage({ref,hash});
-     history.replaceState({...history.state,myrRef:ref},'');
-   }catch{/* Visor privado o sin SharedWorker. El enlace original sigue disponible. */}
+ // El navegador puede destruir el SharedWorker mientras estamos en Maps.
+ // Preparar la copia antes del toque, sin retrasar la apertura de la otra app.
+ // El historial conserva solo datos cifrados; la clave temporal queda limitada
+ // a esta pestaña y se borra cuando volvemos, sin guardar el enlace en claro.
+ const registro=ref=>'myr:vuelta:'+ref;
+ function olvidar(ref){
+   try{sessionStorage.removeItem(registro(ref))}catch{}
  }
- function retomar(){
-   const ref=history.state?.myrRef;
-   if(location.hash||!ref||performance.getEntriesByType('navigation')[0]?.type!=='reload')return '';
-   return new Promise(resolve=>{
+ async function prepararRegreso(hash){
+   const material=crypto.getRandomValues(new Uint8Array(32));
+   const llave=await crypto.subtle.importKey('raw',material,'AES-GCM',false,['encrypt']);
+   async function cifrar(valor){
+     const iv=crypto.getRandomValues(new Uint8Array(12));
+     const bytes=new TextEncoder().encode(JSON.stringify(valor));
+     const contenido=await crypto.subtle.encrypt({name:'AES-GCM',iv},llave,bytes);
+     return new Uint8Array([...iv,...new Uint8Array(contenido)]);
+   }
+   const enlace=await cifrar({hash,ruta:location.pathname});
+   return {cifrar,guardar(ref){
+     sessionStorage.setItem(registro(ref),btoa(String.fromCharCode(...material)));
+     return enlace;
+   }};
+ }
+ function recordar(hash){
+   const ref=hex(crypto.getRandomValues(new Uint8Array(16)));
+   try{
+     const {myrRegreso,myrRef,...resto}=history.state||{};
+     history.replaceState({...resto,myrRef:ref},'');
+     if(myrRegreso)olvidar(myrRef);
+   }catch{return}
+   const renovar=()=>{
+     try{puerto().postMessage({ref,hash})}catch{/* Visor sin SharedWorker. */}
+   };
+   renovar();
+   return {ref,renovar};
+ }
+ async function retomar(){
+   const {myrRef:ref,myrRegreso:regreso}=history.state||{};
+   if(location.hash||!ref)return null;
+   const tipo=performance.getEntriesByType('navigation')[0]?.type;
+   if(!regreso&&tipo!=='reload'&&tipo!=='back_forward')return null;
+   if(regreso?.enlace){
+     try{
+       const contenido=sessionStorage.getItem(registro(ref));
+       if(contenido){
+         const bytes=Uint8Array.from(atob(contenido),c=>c.charCodeAt(0));
+         const llave=await crypto.subtle.importKey('raw',bytes,'AES-GCM',false,['decrypt']);
+         const leerDatos=async datos=>{
+           const texto=await crypto.subtle.decrypt({name:'AES-GCM',iv:datos.slice(0,12)},llave,datos.slice(12));
+           return JSON.parse(new TextDecoder().decode(texto));
+         };
+         const {hash,ruta}=await leerDatos(regreso.enlace);
+         if(ruta!==location.pathname)return null;
+         const borrador=regreso.borrador?await leerDatos(regreso.borrador).catch(()=>null):null;
+         return {hash,regreso,borrador};
+       }
+     }catch{/* La referencia en memoria sigue sirviendo si el visor bloquea el almacenamiento. */}
+   }
+   const hash=await new Promise(resolve=>{
      try{
        const canal=puerto();
        const limite=setTimeout(()=>resolve(''),1500);
@@ -60,6 +108,7 @@
        canal.postMessage({ref});
      }catch{resolve('')}
    });
+   return {hash,regreso};
  }
  function formulario(html,persona){
    if(!persona)return html;
@@ -125,7 +174,7 @@
    }
    return Object.freeze({enviar});
  }
- const api=Object.freeze({leer,formulario,respuestas,recordar,retomar});
+ const api=Object.freeze({leer,formulario,respuestas,recordar,retomar,prepararRegreso,olvidar});
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.MYRPersonal=api;
 })(globalThis);
