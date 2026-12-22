@@ -199,6 +199,47 @@ async function liviana(ctx){
   await p.close();
 }
 
+async function albumDeRecuerdos(p){
+  const album=p.locator('.tx.album.on[data-toma="eventos"]');
+  const fotos=album.locator('.recuerdo'),barras=album.locator('.barra-foto');
+  const visible=album.locator('.recuerdo.actual'),pausa=album.locator('#postal-pausa');
+  assert.equal(await fotos.count(),4);
+  // Sin avance automático, cada cambio de foto solo puede venir del gesto probado.
+  await pausa.tap();
+  async function comprobar(numero){
+    assert.equal(await p.locator('#lb[open]').count(),0,'El álbum no debe abrir el visor');
+    await p.waitForFunction(()=>{
+      const b=document.querySelector('.tx.album.on .recuerdo.actual');
+      return b && !b.getAnimations().length && b.querySelector('img').naturalWidth>0;
+    });
+    assert.equal(await pausa.getAttribute('aria-pressed'),'true');
+    assert.equal(await visible.count(),1);
+    assert.equal(await fotos.nth(numero-1).getAttribute('aria-hidden'),'false','Debe quedar la foto '+numero);
+    assert.equal(await barras.nth(numero-1).getAttribute('aria-current'),'true');
+    assert.equal(await p.locator('#lb[open]').count(),0);
+  }
+  await comprobar(1);
+  await visible.tap();await comprobar(2);
+  await visible.click();await comprobar(3);
+  await visible.tap();await comprobar(4);
+  await visible.tap();await comprobar(1);
+  await album.locator('#postal-anterior').tap();await comprobar(4);
+  await album.locator('#postal-siguiente').tap();await comprobar(1);
+  await barras.nth(2).tap();await comprobar(3);
+
+  // Un deslizamiento real en Chromium no debe sumar otro avance por el clic de compatibilidad.
+  const rect=await visible.boundingBox(),cdp=await p.context().newCDPSession(p);
+  try{
+    const gesto=(type,x)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:
+      x==null?[]:[{x:rect.x+x*rect.width,y:rect.y+rect.height/2}]});
+    await gesto('touchStart',.75);await gesto('touchMove',.3);await gesto('touchEnd');
+  }finally{await cdp.detach()}
+  await comprobar(4);
+  await pausa.tap();
+  assert.equal(await pausa.getAttribute('aria-pressed'),'false');
+  console.log('OK álbum de cuatro recuerdos, avance por toque y clic, vuelta al inicio, pausa, flechas, barras y deslizamiento.');
+}
+
 async function historia(ctx){
   const q=await pagina(ctx,{width:375,height:740,demora:true}),{p}=q;
   await p.goto(ctx.root+'/'+ctx.hash,{waitUntil:'commit'});
@@ -214,9 +255,7 @@ async function historia(ctx){
     await p.waitForFunction(n=>document.querySelector('#textos .tx.on')?.dataset.toma===n&&!window.__inv.pag.anim,nombre);
     if(['propuesta','loop'].includes(nombre))await p.waitForFunction(()=>document.querySelector('.tx.on video').readyState>=2);
     else if(nombre==='eventos'){
-      await p.waitForFunction(()=>document.querySelector('.recuerdo.actual img').naturalWidth>0);
-      await p.tap('#postal-siguiente');
-      await p.waitForFunction(()=>document.querySelector('.recuerdo.actual img').naturalWidth>0);
+      await albumDeRecuerdos(p);
     }else if(nombre==='duna'){
       await p.waitForFunction(()=>!!document.querySelector('.cierre.on .arboleda')?.style.getPropertyValue('--foto'));
       const cierre=await p.evaluate(async()=>{
@@ -242,6 +281,15 @@ async function historia(ctx){
   }
   await p.tap('#seguir');
   await p.waitForFunction(()=>!document.querySelector('#papel').inert);
+  // La galería de la fiesta sigue abriendo el visor después de recorrer el álbum.
+  await p.tap('#papel .nav a[href="#fotos"]');
+  await p.waitForFunction(()=>document.querySelector('#fotos .ft img').naturalWidth>1&&
+    Math.abs(document.querySelector('#fotos').getBoundingClientRect().top-document.querySelector('#papel .nav').offsetHeight)<4);
+  await p.tap('#fotos .ft[data-i="0"]');
+  await p.waitForSelector('#lb[open]');
+  await p.waitForFunction(()=>document.querySelector('#lb img').naturalWidth>1);
+  await p.tap('#lb .lb-x');
+  await p.waitForSelector('#lb[open]',{state:'detached'});
   await p.tap('#papel .nav a[href="#juego"]');
   await p.waitForFunction(()=>document.querySelector('#juego').getBoundingClientRect().top<innerHeight);
   await p.waitForFunction(()=>document.querySelector('#juego [data-msg]').textContent.includes('Tocá la cancha'));

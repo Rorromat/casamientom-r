@@ -194,7 +194,24 @@
     // Las referencias data-full y data-toma siguen disponibles para WebGL.
     html=html.replace(/<img src="(myr-m-(\d+))"(?=[^>]* loading="lazy")/g,(original,id,n)=>
       (+n>=(larga?3:4)&&+n<=(larga?30:19))?'<img '+posponer+id+'"':original);
-    if(larga)aplicar(`<img src="'+id+'" decoding="async"`, `<img ${posponer}'+id+'" decoding="async"`);
+    if(larga){
+      aplicar(`<img src="'+id+'" decoding="async"`, `<img ${posponer}'+id+'" decoding="async"`);
+      // Las cuatro postales de la historia avanzan en el lugar. Solo el
+      // mosaico de la sección Fotos usa el visor de pantalla completa.
+      aplicar('class="recuerdo" type="button" aria-label="Ampliar foto · ',
+              'class="recuerdo" type="button" aria-label="Ver foto siguiente · ');
+      aplicar('pointer-events:none;cursor:zoom-in}', 'pointer-events:none;cursor:pointer}');
+      aplicar('.album .copias{position:absolute;', '.album .copias{cursor:pointer;touch-action:manipulation;position:absolute;');
+      // La superficie fija también recibe toques durante la transición.
+      // mostrar reinicia el tiempo de la postal y respeta la pausa elegida.
+      aplicar(/ RECUERDOS\.forEach\(\(b,i\)=>b\.addEventListener\('click',[\s\S]*?(?= mostrar\(0,false\);)/,
+        ` album.querySelector('.copias').addEventListener('click',e=>{
+   if(!escena.on || (e.detail && performance.now()<ignorarHasta))return;
+   mostrar(foto+1);
+   if(!e.detail)RECUERDOS[foto].focus({preventScroll:true});
+ });
+`);
+    }
     else aplicar(`src="'+fotosNuevas[nombre]+'"`, `${posponer}'+fotosNuevas[nombre]+'"`);
     aplicar('<video src="myr-m-'+(larga?32:20)+'" playsinline controls','<video data-video="myr-m-'+(larga?32:20)+'" playsinline controls');
     aplicar(/function verFoto\(i\)\{[\s\S]*?\}(?=\r?\n(?:function trabar|const tactil))/,
