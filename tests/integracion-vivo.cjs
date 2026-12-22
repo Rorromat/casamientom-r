@@ -16,7 +16,8 @@ function adaptador(){
   async function tick(){try{const s=await obtener(),firma=JSON.stringify(s.docs?s.docs.map(d=>d.data()):s.data());if(activo&&firma!==previo){previo=firma;cb(s)}}finally{if(activo)timer=setTimeout(tick,40)}}
   tick();return()=>{activo=false;clearTimeout(timer)};
  }
- const ref=r=>({ruta:normal(r),get:async()=>snap(r,await op('get',normal(r))),onSnapshot(...args){return escuchar(()=>this.get(),args)}});
+ const ref=r=>({ruta:normal(r),get:async()=>snap(r,await op('get',normal(r))),
+  update:d=>op('tx',[],[['update',normal(r),d]]),onSnapshot(...args){return escuchar(()=>this.get(),args)}});
  const compat={doc:ref,collection:r=>({doc:id=>ref(r+'/'+id),get:async()=>({docs:(await op('list',normal(r))).map((d,i)=>snap(r+'/'+(d.id||i),d)),metadata:{fromCache:false,hasPendingWrites:false}}),onSnapshot(...args){return escuchar(()=>this.get(),args)}}),runTransaction:async fn=>{
   for(let i=0;i<5;i++){
    const lecturas=[],cambios=[];
@@ -95,7 +96,39 @@ function adaptador(){
   assert.match(await a.locator('#myr-panel #table').innerText(),/10[. ,]?000/);
   assert.equal(await a.locator('#myr-panel #table').getByText('35',{exact:true}).count(),1);
   assert.equal((await db.list('myrRespuestas')).length,1);assert.equal((await db.list('myrRespuestas'))[0].revision,4);
-  assert.deepEqual(await db.get('invitados/'+g.id),g);assert.deepEqual(errors,[]);
-  console.log('OK: nueva dieta, nueva canción y puntaje del juego llegan en vivo; sin duplicar invitados ni alterar el padrón.');
+  assert.deepEqual(await db.get('invitados/'+g.id),{...g,invitacionEnviada:true});assert.deepEqual(errors,[]);
+  console.log('OK: dieta, canción y puntaje llegan en vivo. WhatsApp solo modificó la marca de envío.');
+  const sol={...g,id:'qa_sol',nombre:'Sol Prueba'};
+  await db.set('invitados/'+sol.id,sol);
+  await a.click('#myr-panel #refresh');
+  await a.click('#myr-panel [data-tab=all]');
+  await a.click('#myr-panel .ver-respuesta');
+  await a.click('#myr-panel .gestion-vinculo summary');
+  await a.click('#myr-panel #detail [data-link]');
+  await a.click('#myr-panel [data-guest=qa_sol]');
+  await a.click('#myr-panel #confirmMatch');
+  await a.waitForSelector('#myr-panel #detail[open]',{state:'detached'});
+  const sesion=await page();await sesion.goto(appOrigin);
+  await sesion.waitForFunction(()=>RsvpApp.totales(list('invitados')).si===1);
+  const vinculo=async()=> (await db.list('myrVinculos'))[0];
+  assert.equal((await vinculo()).appId,sol.id);
+  await p.click('#editarRSVP');await p.click('label[for=a-no]');await p.click('#enviar');
+  await p.waitForSelector('#estadoRSVP[data-estado=recibido]');
+  await sesion.waitForFunction(()=>RsvpApp.totales(list('invitados')).no===1);
+  assert.equal((await vinculo()).appId,sol.id);assert.equal((await vinculo()).revision,5);
+  await a.click('#myr-panel #refresh');
+  await a.click('#myr-panel .ver-respuesta');
+  await a.click('#myr-panel .gestion-vinculo summary');
+  await a.click('#myr-panel #unlink');await a.click('#myr-panel #confirmUnlink');
+  await a.waitForSelector('#myr-panel #detail[open]',{state:'detached'});
+  await sesion.waitForFunction(()=>RsvpApp.totales(list('invitados')).info.includes('1 por revisar'));
+  await p.click('#editarRSVP');await si('Vegetariana','');
+  await a.click('#myr-panel #refresh');
+  await a.waitForSelector('#myr-panel [data-tab=review]');
+  assert.equal((await vinculo()).appId,null);
+  assert.equal((await db.list('myrAsignados')).length,0);
+  assert.equal((await db.list('myrRespuestas'))[0].revision,6);
+  assert.deepEqual(errors,[]);
+  console.log('OK: dos sesiones respetan los cambios de vínculo y la desvinculación después de nuevas respuestas.');
  }finally{await browser?.close();for(const s of [app,tarjeta])if(s?.listening)await new Promise(r=>s.close(r));fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(String(e.stack).replace(/[\w-]{43,}/g,'[oculto]'));process.exitCode=1});

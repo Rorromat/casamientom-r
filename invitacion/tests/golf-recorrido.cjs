@@ -67,6 +67,10 @@ async function probarGuia(page){
  await pagina(1);
  await manual.locator('[data-guia-siguiente]').click();
  await pagina(2);
+ assert(await manual.evaluate(e=>e.hasAttribute('data-lenis-prevent')));
+ assert(await manual.locator('.jg-hojas').evaluate(e=>e===document.activeElement));
+ await page.keyboard.press('PageDown');
+ await page.waitForFunction(()=>document.querySelector('.jg-hojas').scrollTop>0);
  await manual.locator('[data-guia-anterior]').click();
  await pagina(1);
  await manual.locator('[data-guia-cerrar]').click();
@@ -92,9 +96,17 @@ async function cambiarPantalla(page){
  }
  await ampliar.click();
  await comprobar(pantalla.locator('.cancha canvas'));
+ const originalVista=page.viewportSize();
+ await page.setViewportSize({width:568,height:320});
  await pantalla.locator('.jf-salir').click();
  await pantalla.waitFor({state:'detached'});
  await comprobar(page.locator('#juego .cancha canvas'));
+ await page.waitForFunction(()=>{
+   const cv=document.querySelector('#juego .cancha canvas'),r=cv.getBoundingClientRect();
+   const nav=document.querySelector('#papel .nav')?.offsetHeight||0;
+   return cv===document.activeElement&&r.top>=nav-1&&r.bottom<=innerHeight+1;
+ });
+ await page.setViewportSize(originalVista);
  await ampliar.click();
  await comprobar(pantalla.locator('.cancha canvas'));
  await original.dispose();
@@ -109,7 +121,7 @@ async function prepararGolf(dir){
    assert(!html.includes('data:audio/mpeg'));
    fs.writeFileSync(path.join(fuentes,v+'.html'),html);
  }
- for(const script of ['golf_automatico.py','golf_sin_limite.py'])
+ for(const script of ['golf_automatico.py','golf_sin_limite.py','golf_accesible.py'])
    execFileSync('python3',['-B',path.join(base,'herramientas',script),fuentes]);
  for(const v of ['viajes','corta']){
    const ruta=path.join(fuentes,v+'.html'),html=fs.readFileSync(ruta,'utf8');
@@ -152,7 +164,13 @@ async function prepararGolf(dir){
       Object.defineProperty(Element.prototype,key,{configurable:true,value:undefined});
    }
   });
-  await page.route(/^https?:/,r=>r.request().url().startsWith(origin+'/')?r.continue():r.abort());
+  let fallosPantalla=0;
+  await page.route(/^https?:/,r=>{
+    if(!r.request().url().startsWith(origin+'/'))return r.abort();
+    if(new URL(r.request().url()).pathname==='/pantalla-golf.js'&&fallosPantalla++===0)
+      return r.fulfill({status:503,body:'corte'});
+    return r.continue();
+  });
   let corte=false,perderAcuse=false;
   await page.exposeFunction('almacenQA',async(...args)=>{
    if(args[0]==='tx'&&args[2].some(([,ruta])=>ruta.startsWith('myrGolf/'))){
@@ -175,6 +193,9 @@ async function prepararGolf(dir){
   await abrir('viajes',ana,1);
   assert.equal(await page.locator('#rk-nombre,.guardar button').count(),0);
   await probarGuia(page);
+  await page.locator('.jf-ampliar').waitFor();
+  assert(fallosPantalla>=2,'Falta volver a solicitar el control de pantalla');
+  assert.equal(await page.locator('.jf-acciones').count(),1);
   await page.evaluate(()=>finQA([10,11,12],true,true));
   await cambiarPantalla(page);
   perderAcuse=true;
@@ -195,6 +216,7 @@ async function prepararGolf(dir){
   await estado('pendiente');assert.equal(await pendientes(),1);
   await page.click('#juego .otra');
   await abrir('corta',sol,2);corte=false;
+  assert.equal(await page.locator('.jf-record b').textContent(),'—','El récord de Ana no es de Sol');
   await page.evaluate(()=>finQA([10,10,10],false,true));
   await cambiarPantalla(page);
   const sinBonos=await page.evaluate(()=>continuarQA());
@@ -206,6 +228,7 @@ async function prepararGolf(dir){
   await estado('guardado');assert.equal(await pendientes(),1);
   assert.equal((await db.list('myrGolf')).length,2);
   await abrir('corta',ana,1);
+  assert.equal(await page.locator('.jf-record b').textContent(),'18.000','El récord debe seguir a Ana en la otra variante');
   await page.waitForFunction(()=>!Object.keys(localStorage).some(k=>k.startsWith('myr:golf:')));
   const partidas=await db.list('myrGolf');
   assert.deepEqual(partidas.map(r=>[r.nombre,r.golpes,r.puntos]),[[ana,33,1050],[sol,30,0],[ana,9,18000]]);
@@ -216,6 +239,20 @@ async function prepararGolf(dir){
   await estado('guardado');
   assert.equal((await db.list('myrGolf')).length,4);
   await abrir('viajes');assert.equal(await page.locator('#rk-nombre').count(),1);
+  const canvas=page.locator('#juego .cancha canvas');
+  assert.equal(await canvas.getAttribute('tabindex'),'0');
+  await canvas.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(()=>estadoGolfQA().fase),'apuntar');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowLeft');
+  await page.keyboard.press('ArrowUp');
+  assert.match(await page.locator('#juego [data-msg]').textContent(),/4°.*55%/);
+  await page.keyboard.press('Space');
+  assert.equal(await page.evaluate(()=>estadoGolfQA().golpes),1);
+  await page.keyboard.press('Tab');
+  assert(!(await canvas.evaluate(c=>document.activeElement===c)));
+  console.log('OK reintento de controles, foco, teclado y récord individual.');
   assert.deepEqual(errores,[]);
   console.log('OK: golpes hasta embocar, agua, base agotada con y sin bonos, partidas de 33, 30, 9 y 12 golpes, guardado automático sin duplicados por invitación en ambas variantes.');
  }finally{await browser?.close();if(app?.listening)await new Promise(r=>app.close(r));fs.rmSync(dir,{recursive:true,force:true})}

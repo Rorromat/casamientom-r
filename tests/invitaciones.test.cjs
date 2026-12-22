@@ -1,6 +1,15 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const api=require('../invitaciones.js');
 const token='a'.repeat(43),codigo=n=>Buffer.alloc(16,n).toString('base64url');
+test('El nombre se valida igual al guardar la ficha y armar el enlace',()=>{
+ for(const nombre of ['','   ',' X ','x'.repeat(121),'Ana\tA']){
+  assert.equal(api.nombreValido(nombre),'');
+  assert.throws(()=>api.link({nombre},token,codigo(1)),/nombre/);
+ }
+ assert.equal(api.nombreValido('  Mari\u0301a Nuñez '),'María Nuñez');
+ assert.equal(api.nombreValido('Al'),'Al');
+ assert.equal(api.nombreValido('x'.repeat(120)).length,120);
+});
 test('WhatsApp abre el selector de contacto con el link de cada invitado, también con nombres iguales',()=>{
  const a={nombre:'María Muñoz'},b={nombre:'María Muñoz'};
  const la=api.link(a,token,codigo(1)),lb=api.link(b,token,codigo(2));

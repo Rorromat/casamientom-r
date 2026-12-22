@@ -7,6 +7,32 @@
  let base, cargando, anonimo;
  let referencia=null;
  const ahoraMs=()=>referencia?Math.floor(referencia.fecha+(performance.now()-referencia.instante)):Date.now();
+ // Las reglas de acceso del invitado admiten hasta diez por consulta.
+ // Mientras se construye el índice compuesto, revisar solo empates con
+ // el décimo puntaje en páginas del mismo tamaño, sin ampliar el top.
+ async function ranking(fs,coleccion){
+   const puntos=fs.orderBy('puntos','desc'),limite=fs.limit(10);
+   const pagina=async(...orden)=>(await fs.getDocsFromServer(
+     fs.query(coleccion,puntos,...orden,limite)
+   )).docs;
+   try{
+     return (await pagina(fs.orderBy('golpes','asc'),fs.orderBy('creado','asc'))).map(d=>d.data());
+   }catch(e){
+     if(e.code!=='failed-precondition')throw e;
+   }
+   let docs=await pagina();
+   const mejores=docs.map(d=>d.data());
+   if(docs.length===10){
+     const corte=mejores[9].puntos;
+     do{
+       docs=await pagina(fs.startAfter(docs[9]),fs.endAt(corte));
+       mejores.push(...docs.map(d=>d.data()));
+       mejores.sort((a,b)=>b.puntos-a.puntos||a.golpes-b.golpes||a.creado.toMillis()-b.creado.toMillis());
+       mejores.length=10;
+     }while(docs.length===10);
+   }
+   return mejores;
+ }
  async function cargar(perfil){
    if(!base)base=Promise.all([
      import(web+'app.js'),import(web+'auth.js'),import(web+'firestore.js'),
@@ -58,8 +84,8 @@
        return (await fs.getDocsFromServer(fs.collection(db,'invitados'))).docs.map(proyectar);
      },
      async list(r,top=false){
-       let q=fs.collection(db,prefijo+r);
-       if(top)q=fs.query(q,fs.orderBy('puntos','desc'),fs.limit(10));
+       const q=fs.collection(db,prefijo+r);
+       if(top)return ranking(fs,q);
        return (await fs.getDocsFromServer(q)).docs.map(doc=>doc.data());
      },
      set:(r,d)=>fs.runTransaction(db,async t=>{t.set(ref(r),d)}),

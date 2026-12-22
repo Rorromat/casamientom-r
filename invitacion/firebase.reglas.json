@@ -1,5 +1,6 @@
 {
   "firestore": {
-    "rules": "privado/firestore-propuesto.rules"
+    "rules": "privado/firestore-propuesto.rules",
+    "indexes": "firestore.indexes.json"
   }
 }

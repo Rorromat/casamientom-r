@@ -309,6 +309,12 @@
       function myrLiberado(appId) {
         return !existsAfter(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrAsignados/$(appId));
       }
+      // El revisor puede dejar una respuesta personal sin asignar. La marca
+      // impide que otra sesión vuelva a asociarla en forma automática.
+      function myrDesvinculado(id, d) {
+        return myrCampos(d, ['id','appId','fecha']) && myrIdComun(id) && d.id == id
+          && d.appId == null && d.fecha == request.time;
+      }
       function myrEspejo(appId, d) {
         return d.appId == appId && myrIdComun(d.id) && d.fecha == request.time
           && getAfter(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrVinculos/$(d.id)).data == d;
@@ -320,9 +326,12 @@
       match /myrVinculos/{id} {
         allow read: if myrRevisor();
         allow create: if myrRevisor() && myrVinculo(id, request.resource.data);
-        allow update: if myrRevisor() && myrVinculo(id, request.resource.data)
-          && (resource.data.appId == request.resource.data.appId || myrLiberado(resource.data.appId));
-        allow delete: if myrRevisor() && myrLiberado(resource.data.appId);
+        allow update: if myrRevisor()
+          && (myrVinculo(id, request.resource.data)
+            || (resource.data.appId != null && myrDesvinculado(id, request.resource.data)))
+          && (resource.data.appId == null || resource.data.appId == request.resource.data.appId
+            || myrLiberado(resource.data.appId));
+        allow delete: if myrRevisor() && resource.data.appId != null && myrLiberado(resource.data.appId);
       }
       match /myrAsignados/{appId} {
         allow read: if myrRevisor();

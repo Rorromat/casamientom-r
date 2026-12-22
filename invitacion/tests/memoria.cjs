@@ -50,7 +50,7 @@ function memoria(uid = 'idusuario') {
       for (const [path, valor] of docs) {
         if (path.startsWith(prefijo) && !path.slice(prefijo.length).includes('/')) filas.push(copia(valor));
       }
-      return top ? filas.sort((a, b) => b.puntos - a.puntos).slice(0, 10) : filas;
+      return top ? filas.sort((a,b)=>b.puntos-a.puntos||a.golpes-b.golpes||a.creado-b.creado).slice(0,10) : filas;
     },
     set: (ruta, datos) => tx(t => t.set(ruta, datos)),
     fallar(tipo) { falla = tipo; },

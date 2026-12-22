@@ -16,6 +16,51 @@
      return {clave:m[1],hash,personal:{id:hex(bytes),nombre}};
    }catch{return null}
  }
+ // Para recargar sin volver a poner la invitación en la URL, un proceso del
+ // mismo origen conserva el fragmento solo en memoria. Cada entrada tiene
+ // su propia referencia opaca. Si el navegador lo termina, se pide el link.
+ if(typeof SharedWorkerGlobalScope!=='undefined'&&root instanceof SharedWorkerGlobalScope){
+   const enlaces=new Map();
+   root.onconnect=({ports:[puerto]})=>{
+     puerto.onmessage=({data})=>{
+       const {ref,hash}=data;
+       if(!/^[a-f0-9]{32}$/.test(ref))return;
+       const previo=enlaces.get(ref);
+       if(hash&&leer(hash)){
+         clearTimeout(previo?.reloj);
+         const plazo=15*60*1000;
+         enlaces.set(ref,{hash,vence:Date.now()+plazo,reloj:setTimeout(()=>enlaces.delete(ref),plazo)});
+       }else{
+         puerto.postMessage(previo?.vence>Date.now()?previo.hash:'');
+       }
+     };
+   };
+   return;
+ }
+ let memoria;
+ function puerto(){
+   memoria??=new SharedWorker('/personal.js',{name:'myr-recarga',extendedLifetime:true});
+   return memoria.port;
+ }
+ function recordar(hash){
+   try{
+     const ref=hex(crypto.getRandomValues(new Uint8Array(16)));
+     puerto().postMessage({ref,hash});
+     history.replaceState({...history.state,myrRef:ref},'');
+   }catch{/* Visor privado o sin SharedWorker. El enlace original sigue disponible. */}
+ }
+ function retomar(){
+   const ref=history.state?.myrRef;
+   if(location.hash||!ref||performance.getEntriesByType('navigation')[0]?.type!=='reload')return '';
+   return new Promise(resolve=>{
+     try{
+       const canal=puerto();
+       const limite=setTimeout(()=>resolve(''),1500);
+       canal.onmessage=({data})=>{clearTimeout(limite);resolve(data)};
+       canal.postMessage({ref});
+     }catch{resolve('')}
+   });
+ }
  function formulario(html,persona){
    if(!persona)return html;
    const nombre=escape(persona.nombre);
@@ -80,7 +125,7 @@
    }
    return Object.freeze({enviar});
  }
- const api=Object.freeze({leer,formulario,respuestas});
+ const api=Object.freeze({leer,formulario,respuestas,recordar,retomar});
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.MYRPersonal=api;
 })(globalThis);

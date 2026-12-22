@@ -299,6 +299,8 @@ html.en-historia,html.en-historia body{overflow-anchor:none}
      h=h.replace(/<div class="sobre-fondo" aria-hidden="true">[\s\S]*?<\/div>/,()=>'<script>document.currentScript.replaceWith(window.MYRSobre.paisaje);delete window.MYRSobre.paisaje;</script>');
    }
    cambiar('<head>','<head><script>('+puente.toString()+')();</script>');
+   const medidasSobre=document.getElementById('myr-medidas-sobre');
+   if(medidasSobre)cambiar('</head>',medidasSobre.outerHTML+'</head>');
    cambiar('</head>', '<style>.env{animation:none!important}#sobre .lacre,#sobre button{touch-action:manipulation}#sobre .sobre-tit small{white-space:nowrap;column-gap:clamp(6px,3svh,14px)} @media(max-width:760px){input:not([type=radio]):not([type=checkbox]),textarea,select{font-size:16px!important}}</style></head>');
    h=h.replace(/<link rel="artifact-thumbnail"[^>]*>/,'')
       .replace(/<meta property="og:image" content="myr-m-\d+">/,'<meta property="og:image" content="https://casamiento-mili-y-rorro.web.app/portada.jpg">')

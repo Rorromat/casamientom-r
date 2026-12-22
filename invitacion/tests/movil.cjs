@@ -202,19 +202,27 @@ async function abrirCompleta(ctx){
   await p.close();
 }
 
+function enlacePersonal(ctx,id){
+  return ctx.hash+'&p='+Buffer.alloc(16,id).toString('base64url')+'&n='+
+    Buffer.from('María de los Ángeles Pérez Rodríguez').toString('base64url');
+}
 async function reintento(ctx){
   const q=await pagina(ctx,{width:320,height:568,reduce:true,corte:true}),{p}=q;
-  await p.goto(ctx.root+'/corta.html'+ctx.hash,{waitUntil:'commit'});
+  await p.goto(ctx.root+'/corta.html'+enlacePersonal(ctx,41),{waitUntil:'commit'});
   await p.waitForSelector('#inicioMyr #sobre.fallo #solo');
   assert(q.fallos()>0);
   assert(await p.isVisible('#inicioSimple'));
   await encaja(p);
   await controles(p);
+  await p.setViewportSize({width:568,height:320});
+  await controles(p);
   await p.tap('#musicaFondo');
   q.conectar();
   await p.tap('#inicioMyr #sobre.fallo #solo');
   await p.waitForSelector('#estadoRSVP[data-estado="listo"]',{state:'attached'});
+  assert.equal(await p.inputValue('#nombre'),'María de los Ángeles Pérez Rodríguez');
   // Reintentar recupera el sobre. Todavía no se eligió cómo entrar.
+  await p.setViewportSize({width:320,height:568});
   await p.tap('#solo');
   await p.waitForSelector('#sobre.abierto',{state:'attached'});
   await p.waitForFunction(()=>scrollY>0);
@@ -232,7 +240,7 @@ async function reintento(ctx){
 
 async function liviana(ctx){
   const q=await pagina(ctx,{width:568,height:320,reduce:true,corte:true}),{p}=q;
-  await p.goto(ctx.root+'/viajes.html'+ctx.hash,{waitUntil:'commit'});
+  await p.goto(ctx.root+'/viajes.html'+enlacePersonal(ctx,42),{waitUntil:'commit'});
   await p.waitForSelector('#inicioMyr #sobre.fallo');
   const lineas=await p.locator('.sobre-tit small').evaluate(e=>{
     const r=document.createRange();r.selectNodeContents(e);
@@ -245,6 +253,7 @@ async function liviana(ctx){
   await p.tap('#inicioSimple');
   await p.waitForSelector('#estadoRSVP[data-estado="listo"]',{state:'attached'});
   assert.equal(new URL(p.url()).pathname,'/confirmar.html');
+  assert.equal(await p.inputValue('#nombre'),'María de los Ángeles Pérez Rodríguez');
   assert(!p.url().includes('#i='));
   assert.equal(await p.locator('audio,video').count(),0);
   assert(q.bytes()<50000,'El formulario ligero solicitó recursos extra');

@@ -191,6 +191,34 @@ test('Organizador · un enlace, respuestas privadas y validación manual',{
     await verificarPadron();
   });
 
+  await t.test('Una desvinculación personal persiste y solo el revisor puede reasignarla',async()=>{
+    const personal=nuevoId(),ruta='myrVinculos/'+personal,espejo='myrAsignados/'+segundo.id;
+    await ok(g.motor.comun(envio(token,segundo.nombre),personal,true));
+    const original=await persona(personal),accion={...vincular(original,segundo),automatica:true};
+    const marca={id:personal,appId:null,fecha:f.serverTimestamp()};
+    await assertFails(f.setDoc(a.doc(ruta),marca)); // No se crea una marca sin vínculo previo.
+    await admin(accion);
+    await assertFails(f.setDoc(a.doc(ruta),marca)); // Tampoco sin liberar el espejo.
+    const sinPermiso=f.writeBatch(g.db);
+    sinPermiso.set(g.doc(ruta),marca);sinPermiso.delete(g.doc(espejo));
+    await assertFails(sinPermiso.commit());
+    await admin({...desvincular(await persona(personal)),personal:true});
+    assert.equal((await leer(a.doc(ruta))).appId,null);
+    assert.equal(await leer(a.doc(espejo)),null);
+    assert.equal((await persona(personal)).desvinculada,true);
+    assert.equal((await admin({accion:'historial',id:personal})).vinculo,null);
+    await rechazo(actor('otraSesion',true).motor.admin(accion));
+    await assertFails(f.deleteDoc(a.doc(ruta)));
+    await ok(g.motor.comun(envio(token,segundo.nombre,false,1),personal,true));
+    const p=await persona(personal);
+    assert.equal(p.desvinculada,true);
+    await rechazo(a.motor.admin({...vincular(p,segundo),automatica:true}));
+    await admin(vincular(p,segundo));
+    assert.equal((await persona(personal)).vinculo.vigente,true);
+    assert.deepEqual(await leer(a.doc(espejo)),await leer(a.doc(ruta)));
+    await verificarPadron();
+  });
+
   await t.test('El ensayo no mezcla respuestas ni permite vincular con el padrón de la boda',async()=>{
     await ok(ensayo.motor.admin(nuevaClave()));
     await ok(ensayo.motor.admin({accion:'control',abierta:true}));
@@ -210,7 +238,7 @@ test('Organizador · un enlace, respuestas privadas y validación manual',{
     b.set(ensayo.doc(asignado),espejo);
     await assertFails(b.commit());
     assert.equal((await persona(id)).nombre,'Apodo');
-    assert.equal((await lista()).personas.length,2);
+    assert.equal((await lista()).personas.length,3);
     await verificarPadron();
   });
 
@@ -223,7 +251,7 @@ test('Organizador · un enlace, respuestas privadas y validación manual',{
     await rechazo(g.motor.comun(intento,nuevoId()));
     await rechazo(g.motor.comun(envio(token,'Cambio tardío',true,1),id2));
     await assertFails(guardarDirecto(g,nuevoId(),intento));
-    assert.equal((await lista()).personas.length,2);
+    assert.equal((await lista()).personas.length,3);
     await verificarPadron();
   });
 });

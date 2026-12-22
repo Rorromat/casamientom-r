@@ -247,13 +247,33 @@
           return;
         }
         estado.replaceChildren();
-        try{await modulo.iniciarJuego(destino,api)}
+        try{await modulo.iniciarJuego(destino,{...api,perfil:await api.perfil})}
         catch{estado.textContent='No se pudo iniciar el juego en este dispositivo.';return}
-        // Cargar los controles solo al llegar al juego. La cancha permanece
-        // jugable si hay un corte al pedir la guía o la pantalla ampliada.
-        const controles=await Promise.allSettled([import('/pantalla-golf.js'),import('/guia-golf.js')]);
-        if(controles[0].status==='fulfilled')controles[0].value.instalarPantalla(destino);
-        if(controles[1].status==='fulfilled')window.MYRGuiaGolf(destino);
+        const acciones=document.createElement('div');
+        acciones.className='jf-acciones';
+        const cancha=destino.querySelector('.cancha');
+        cancha.prepend(acciones);
+        // La guía y el modo ampliado son independientes. Cada intento usa
+        // otro fragmento para que import() no reutilice un fallo anterior.
+        function control(ruta,montar){
+          let intento=0,reloj,enCurso=false;
+          async function cargar(){
+            if(enCurso)return;
+            clearTimeout(reloj);
+            enCurso=true;
+            try{
+              const modulo=await import(ruta+(intento?'#reintento-'+intento:''));
+              montar(modulo);
+              removeEventListener('online',cargar);
+            }catch{
+              if(++intento<=3)reloj=setTimeout(cargar,1000*intento);
+            }finally{enCurso=false}
+          }
+          addEventListener('online',cargar);
+          cargar();
+        }
+        control('/pantalla-golf.js',m=>m.instalarPantalla(destino));
+        control('/guia-golf.js',()=>window.MYRGuiaGolf(destino));
       };
       new IntersectionObserver((es,o)=>{
         if(es.some(e=>e.isIntersecting)){o.disconnect();iniciar()}
@@ -268,6 +288,9 @@
   // Visor del mosaico. La foto completa va sobre una copia difusa de la
   // miniatura, sin recortar los bordes ni hacer otra petición de red.
   const estiloVisor=`<style id="myr-visor">
+    #juego .jf-acciones{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:-5px 0 10px;border-bottom:1px solid #23386728}
+    #juego .jf-acciones:empty,#juego .cancha:has(.fin:not([hidden])) .jf-acciones{display:none}
+    #juego canvas:focus-visible{outline:3px solid #ad7024;outline-offset:2px}
     #lb[open]{
       --arriba:max(12px,env(safe-area-inset-top,0px));
       --izq:max(14px,env(safe-area-inset-left,0px));

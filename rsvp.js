@@ -240,7 +240,7 @@
      return {invitados,total:invitados.length,omitidos};
    }
    function estadoVinculo(p,v,actual){
-     if(!v)return null;
+     if(!v?.appId)return null;
      const {appId,revision,recibo}=v;
      const vigente=!!actual&&actual.id===appId&&actual.nombre===v.nombreApp&&
        p.revision===revision&&p.recibo===recibo;
@@ -256,13 +256,18 @@
        const [p,v]=await Promise.all([t.get(respuestaDoc(id)),t.get(vinculoDoc(id))]);
        exigir(p&&p.id===id&&p.revision===revision&&p.recibo===recibo,'conflicto');
        exigir((v?.appId??null)===anterior,'conflicto');
-       if(v){
+       // El mismo chequeo protege de una sesión que intenta autoasociar
+       // una copia leída antes de la desvinculación manual.
+       exigir(!b.automatica||v?.appId!==null,'conflicto');
+       if(v?.appId){
          const ocupado=await t.get(asignadoDoc(anterior));
          exigir(v.id===id&&ocupado&&ocupado.id===id&&ocupado.appId===anterior&&
            ocupado.nombreApp===v.nombreApp&&ocupado.revision===v.revision&&ocupado.recibo===v.recibo,'conflicto');
        }
        if(quitar){
-         t.delete(vinculoDoc(id));t.delete(asignadoDoc(anterior));
+         if(b.personal)t.set(vinculoDoc(id),{id,appId:null,fecha:a.now()});
+         else t.delete(vinculoDoc(id));
+         t.delete(asignadoDoc(anterior));
          return {ok:true};
        }
        const actual=await t.getApp(appId),nombre=nombreApp(actual);
@@ -285,7 +290,8 @@
      const personas=docs.map(p=>{
        if(legacy)return {id:p.id,nombre:p.nombre,activo:!!p.pase,...version(p)};
        const v=asociados.get(p.id);
-       return {id:p.id,nombre:p.respuesta.nombre,...version(p),vinculo:estadoVinculo(p,v,porId.get(v?.appId))};
+       return {id:p.id,nombre:p.respuesta.nombre,...version(p),vinculo:estadoVinculo(p,v,porId.get(v?.appId)),
+         ...(v?.appId===null?{desvinculada:true}:{})};
      });
      personas.sort((x,y)=>x.id.localeCompare(y.id,'es',{numeric:true}));
      return {ok:true,inicializado:true,local:false,abierta:abierta(config),
@@ -302,7 +308,7 @@
      const vinculo=await a.tx(async t=>{
        const [p,v]=await Promise.all([t.get(respuestaDoc(id)),t.get(vinculoDoc(id))]);
        exigir(p&&lista[0]?.revision===p.revision&&lista[0]?.recibo===p.recibo,'conflicto');
-       if(!v)return null;
+       if(!v?.appId)return null;
        const actual=await t.getApp(v.appId);
        return estadoVinculo(p,v,{id:actual?.id,nombre:nombreApp(actual)});
      });
@@ -517,8 +523,8 @@ const guestText=g=>g?[g.nombre,g.grupo,g.origen,g.id].join(' '):'';
 const group=g=>[g.grupo,g.origen].filter(Boolean).join(' · ');
 const info=g=>esc([group(g),g.id].filter(Boolean).join(' · '));
 const stage=p=>!roster()?'Ensayo':current(p)?'Vinculada':p.vinculo?'Revisar vínculo':'Sin vincular';
-async function reload(){
- const next=await api({accion:'listar'});
+async function reload(forzar=false){
+ const next=await api({accion:'listar',forzar});
  if(next.inicializado===false){fallo('La invitación todavía no está configurada.');return false}
  if(!Array.isArray(next.personas)||!Array.isArray(next.organizador?.invitados)||!Array.isArray(next.partidas))throw new Error('temporal');
  const before=roster();
@@ -526,6 +532,7 @@ async function reload(){
  people=data.personas.filter(p=>typeof p.respuesta?.asiste==='boolean')
   .sort((a,b)=>Date.parse(b.guardado)-Date.parse(a.guardado));
  guests=(next.organizador?.invitados||[]).slice().sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+ if(links&&(forzar||guests.some(g=>!links.codigos.has(g.id))))links=null;
  byId=new Map(guests.map(g=>[g.id,g]));
  assigned=new Map();
  for(const p of people){
@@ -957,7 +964,7 @@ function confirmChange(p,g,q=''){
 async function saveMatch(p,g){
  const request={id:p.id,revision:p.revision,recibo:p.recibo,anterior:appId(p)||null};
  if(g)Object.assign(request,{accion:'vincular',appId:g.id,nombreApp:g.nombre});
- else request.accion='desvincular';
+ else Object.assign(request,{accion:'desvincular',personal:personal(p)});
  let failure=null;
  try{await api(request)}
  catch(e){if(e.message==='sin_acceso')throw e;failure=e}
@@ -1015,13 +1022,13 @@ main.addEventListener('click',e=>{
  else if(d.link){const p=people.find(p=>p.id===d.link);if(p)choose(p)}
  else if(d.copiar||d.enviar){const g=byId.get(d.copiar||d.enviar);if(g)(d.copiar?copiarLink:enviarLink)(g)}
 });
-function actualizar(){
+function actualizar(forzar=false){
  if(disposed||dialog.open)return Promise.resolve(false);
  if(busy)return inFlight||Promise.resolve(false);
- inFlight=run($('#refresh'),reload).finally(()=>{inFlight=null});
+ inFlight=run($('#refresh'),()=>reload(forzar)).finally(()=>{inFlight=null});
  return inFlight;
 }
-$('#refresh').onclick=actualizar;
+$('#refresh').onclick=()=>actualizar(true);
 if(typeof servicios.cerrar==='function'&&servicios.mostrarVolver!==false){
  $('#return').hidden=false;
  $('#return').onclick=()=>servicios.cerrar();
@@ -1086,13 +1093,21 @@ function almacen(c,forzar){
  const valor=s=>s.exists?s.data():null, servidor={source:'server'};
  return {modo:'boda',uid:c.uid,now:()=>firebase.firestore.FieldValue.serverTimestamp(),millis:t=>t.toMillis(),
   async get(r){comprobar(c);return valor(await ref(r).get(servidor))},
+  async getApp(id){
+    comprobar(c);
+    if(!/^(?!__.*__$)[a-zA-Z0-9_-]{1,56}$/.test(id))throw Error('invalida');
+    const invitado=await db.doc('invitados/'+id).get(servidor);
+    comprobar(c);
+    return proyectar(invitado);
+  },
   async listApp(){
     comprobar(c);
     if(!forzar&&filas)return filas;
+    const anterior=filas;
     const copia=(await db.collection('invitados').get(servidor)).docs.map(proyectar);
     comprobar(c);
-    if(!filas)filas=copia;
-    return forzar?copia:filas;
+    if(filas===anterior)filas=copia; // Un snapshot más reciente siempre tiene prioridad.
+    return filas;
   },
   async list(r){
     comprobar(c);
@@ -1170,14 +1185,18 @@ async function porCodigo(c,invitados){
 // tiene otra respuesta vinculada, no la pisa: queda en Por revisar.
 async function enlazar(c,r){
  const mapa=await porCodigo(c,r.organizador.invitados);
+ const porId=new Map(r.organizador.invitados.map(g=>[g.id,g]));
+ // Tras una corrección del invitado se revalida a la persona que eligió
+ // el organizador, aunque sea distinta del titular del enlace original.
+ const destino=p=>p.vinculo?porId.get(p.vinculo.appId):mapa.get(p.id);
  const ocupados=new Map();
  for(const p of r.personas)if(p.vinculo)ocupados.set(p.vinculo.appId,p.id);
  r.porEnlace=r.personas.filter(p=>mapa.has(p.id)).map(p=>p.id);
  if(c.enlazando)return false;
  const pendientes=r.personas.filter(p=>{
-  const g=mapa.get(p.id);
-  if(!g||p.revision<1)return false;
-  if(p.vinculo?.vigente&&p.vinculo.appId===g.id)return false;
+  if(!mapa.has(p.id)||p.desvinculada||p.vinculo?.vigente||p.revision<1)return false;
+  const g=destino(p);
+  if(!g)return false;
   const otro=ocupados.get(g.id);
   return !otro||otro===p.id;
  }).slice(0,25);
@@ -1187,8 +1206,8 @@ async function enlazar(c,r){
  try{
   const motor=crearMYR(almacen(c,true));
   for(const p of pendientes){
-   const g=mapa.get(p.id);
-   const x=await motor.admin({accion:'vincular',id:p.id,revision:p.revision,recibo:p.recibo,
+   const g=destino(p);
+   const x=await motor.admin({accion:'vincular',automatica:true,id:p.id,revision:p.revision,recibo:p.recibo,
      anterior:p.vinculo?.appId||null,appId:g.id,nombreApp:g.nombre});
    comprobar(c);
    if(x.ok)hubo=true;else if(x.error==='sin_acceso')throw Error('sin_acceso');
@@ -1196,37 +1215,39 @@ async function enlazar(c,r){
  }finally{c.enlazando=false}
  return hubo;
 }
-async function personales(c,a){
+async function personales(c,a,id){
  const motor=crearMYR(a);
  const r=await motor.admin({accion:'compartir'});
  if(!r.ok)return r;
- const filas=await a.listApp();
+ const listaApp=id?[await a.getApp(id)]:await a.listApp();
  comprobar(c);
  const lista=[];
- for(const p of filas){
-  if(!p||p.d||p.invalido||typeof p.nombre!=='string'||!p.nombre.trim())continue;
-  lista.push({id:p.id,nombre:p.nombre.trim().normalize('NFC'),codigo:(await codigo(c,p.id)).codigo});
+ for(const p of listaApp){
+  if(!p||p.d||p.invalido)continue;
+  const nombre=window.MYRInvitaciones.nombreValido(p.nombre);
+  if(!nombre){if(id)throw Error('nombre');continue}
+  lista.push({id:p.id,nombre,codigo:(await codigo(c,p.id)).codigo});
  }
  return {ok:true,token:r.token,invitados:lista};
 }
 async function ejecutar(c,b){
  comprobar(c);
  if(!permitidas.has(b.accion))throw Error('invalida');
- const a=almacen(c,b.accion==='respaldo'||b.accion==='personales');
+ const a=almacen(c,b.accion==='respaldo'||b.forzar===true);
  if(b.accion==='compartir'||b.accion==='personales'||(b.accion==='control'&&b.abierta))await verificar(a);
- if(b.accion==='personales')return personales(c,a);
+ if(b.accion==='personales')return personales(c,a,b.id);
  const rev=c.live.get('myrVinculos');
  let r=await crearMYR(a).admin(b);
  comprobar(c);
  if(r.ok&&b.accion==='listar'&&r.inicializado&&r.organizador){
   if(await enlazar(c,r)){
    if(rev===c.live.get('myrVinculos'))c.live.delete('myrVinculos');
-   const nuevo=await crearMYR(almacen(c,true)).admin(b);
+   const nuevo=await crearMYR(almacen(c,false)).admin(b);
    comprobar(c);
    if(nuevo.ok){r=nuevo;await enlazar(c,r)}
   }
  }
- if(r.ok&&b.accion==='listar'&&r.inicializado){
+ if(r.ok&&b.accion==='listar'&&r.inicializado&&!b.soloAsistencia){
   const docs=await a.list('myrGolf');
   r.partidas=docs.map(g=>({nombre:g.nombre,puntos:g.puntos,golpes:g.golpes,creado:g.creado.toMillis()}));
   comprobar(c);
@@ -1336,14 +1357,39 @@ function whatsapp(g,detalle=false){
 }
 // WhatsApp no informa la entrega. Se registra al abrir el chat y se puede
 // corregir en la ficha. El campo enviado sigue siendo solo del Save the date.
+// Al recibir un cambio remoto, la versión de la ficha y el envío se
+// reconcilian por separado. Un envío local en curso se mantiene visible.
+function conciliarEnvios(datos,invitados){
+ if(!ctx?.ok)return;
+ const marcas=new Map(datos.filter(g=>typeof g.invitacionEnviada==='boolean').map(g=>[g.id,g.invitacionEnviada]));
+ for(const g of invitados){
+  if(ctx.envios.has(g.id))g.invitacionEnviada=ctx.envios.get(g.id).enviada;
+  else if(marcas.has(g.id))g.invitacionEnviada=marcas.get(g.id);
+ }
+}
 function marcarEnvio(c,id,enviada=true){
  if(!c?.ok||ctx!==c||FB.auth.currentUser?.uid!==c.uid)return;
  const g=find('invitados',id);
  if(!g||g.d||!!g.invitacionEnviada===enviada)return;
+ // Guardar solo el estado de envío. La marca no modifica la versión de
+ // la ficha y nunca debe reescribir una edición de otro dispositivo.
+ const escritura=FB.db.doc('invitados/'+docId(id)).update({invitacionEnviada:enviada});
+ const pendiente={enviada};
+ c.envios.set(id,pendiente);
  g.invitacionEnviada=enviada;
- stamp(g);saveLocal();refrescarLista();
- // Iniciar la sincronización antes de que el celular suspenda esta pestaña.
- push(true);
+ saveLocal();refrescarLista();
+ escritura.then(()=>{
+  if(c.envios.get(id)===pendiente)c.envios.delete(id);
+ },()=>{
+  if(ctx!==c||!c.ok||c.envios.get(id)!==pendiente)return;
+  c.envios.delete(id);
+  const actual=find('invitados',id);
+  if(actual&&!actual.d&&actual.invitacionEnviada===enviada){
+   actual.invitacionEnviada=!enviada;
+   saveLocal();refrescarLista();panel?.sincronizar();
+  }
+  toast('No se pudo guardar el estado del envío. Revisá la ficha del invitado.');
+ });
 }
 const preparandoInvitacion=new Set();
 async function enviarInvitacion(id,boton){
@@ -1351,18 +1397,26 @@ async function enviarInvitacion(id,boton){
  const c=ctx;
  if(!c?.ok){toast('Entrá con la cuenta de Google del casamiento para enviar invitaciones.');return}
  const g=find('invitados',id);
- if(!g||g.d||!String(g.nombre||'').trim()){toast('Guardá el nombre del invitado antes de enviar su invitación.');return}
+ if(!g||g.d||!window.MYRInvitaciones.nombreValido(g.nombre)){toast('Guardá un nombre de 2 a 120 caracteres antes de invitar.');return}
  if(boton.closest('#myr-ficha')&&elem('e_n1')?.value.trim()!==g.nombre.trim()){
   toast('Guardá los cambios del nombre antes de enviar su invitación.');return;
  }
  preparandoInvitacion.add(id);boton.disabled=true;boton.setAttribute('aria-busy','true');
  try{
   const abierta=await window.MYRInvitaciones.abrir(async()=>{
-   const r=await ejecutar(c,{accion:'personales'});
+   // Si se tocó Invitar inmediatamente después de Guardar, el alta o la
+   // corrección del nombre puede seguir esperando el guardado por lotes.
+   if(FB.ready&&g.u>(FB.remU['invitados/'+id]||0)){
+    if(pendiente)await push(true);
+    if(FB.enVuelo)await FB.db.waitForPendingWrites();
+    comprobar(c);
+    if(pendiente&&g.u>(FB.remU['invitados/'+id]||0))throw Error('temporal');
+   }
+   const r=await ejecutar(c,{accion:'personales',id});
    comprobar(c);
    if(!r.ok)throw Error(r.error||'temporal');
    const invitado=r.invitados.find(x=>x.id===id);
-   if(!invitado)throw Error('invalida');
+   if(!invitado)throw Error('sin_invitado');
    return {invitado,url:window.MYRInvitaciones.link(invitado,r.token,invitado.codigo)};
   },{avisar:toast});
   if(abierta)marcarEnvio(c,id);
@@ -1414,7 +1468,7 @@ function avisar(c){
  c.timer=setTimeout(async()=>{
   if(c!==ctx||!c.ok||!c.live.has('myrRespuestas')||!c.live.has('myrVinculos'))return;
   try{
-   const d=await ejecutar(c,{accion:'listar'});
+   const d=await ejecutar(c,{accion:'listar',soloAsistencia:true});
    if(c!==ctx||c.secuencia!==secuencia)return;
    if(d.ok)resumen(c,d);else if(d.error==='sin_acceso')denegar(c);
   }catch(e){if(e.code==='permission-denied')denegar(c)}
@@ -1468,7 +1522,7 @@ function denegar(c){
 async function sesion(u){
  limpiar();errores='';
  estadoSesion=u?'espera':'google';
- const c=ctx=u?{uid:u.uid,ok:false,secuencia:0,subs:new Map(),live:new Map()}:null;
+ const c=ctx=u?{uid:u.uid,ok:false,secuencia:0,subs:new Map(),live:new Map(),envios:new Map()}:null;
  refrescarLista();vistaRsvp();
  if(!u)return;
  try{
@@ -1646,7 +1700,7 @@ function iniciar(){
  const cambios=document.createElement('button');
  cambios.type='button';cambios.id='myr-nuevos';cambios.hidden=true;
  cambios.textContent='Hay cambios nuevos. Actualizar respuestas';
- cambios.onclick=()=>panel?.actualizar();
+ cambios.onclick=()=>panel?.actualizar(true);
  host.before(cambios);
  elem('myr-google').onclick=function(){google(this)};
  elem('fAsiste').onchange=()=>renderInv();
@@ -1674,5 +1728,5 @@ function iniciar(){
    if(detalle&&panel)panel.verInvitado(detalle.dataset.detalleMyr);
  });
 }
-window.RsvpApp=Object.freeze({iniciar,google,sesion,vista:vistaRsvp,padron,estado,totales,lista,filtrar,ficha,sello,whatsapp});
+window.RsvpApp=Object.freeze({iniciar,google,sesion,vista:vistaRsvp,padron,conciliarEnvios,estado,totales,lista,filtrar,ficha,sello,whatsapp});
 })();

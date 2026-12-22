@@ -15,6 +15,13 @@ Paquete de la tarjeta Firebase integrado desde `MYR-Spark (5).zip`. El organizad
 
 - Música: primero suena la canción original y después la segunda, unidas en un solo archivo sin pausa añadida.
 
+## Confirmaciones, privacidad y golf
+
+- La tarjeta deja marcada «Ninguna» cuando se quita la última restricción y señala en el mismo campo si falta aclarar «Otra». Al volver a una tarjeta con comprobante, comprueba si hubo cambios desde otro dispositivo.
+- La recarga de una pestaña conserva el acceso en memoria hasta 15 minutos mediante SharedWorker. Si el navegador no lo admite o finaliza el proceso, se puede usar el enlace original. El comprobante guardado sigue disponible.
+- El organizador actualiza el padrón cuando el servidor confirma un alta. Una respuesta personal desvinculada manualmente conserva la marca de revisión hasta que la asocien de nuevo. La configuración privada de los enlaces queda fuera de la sincronización general y de la exportación JSON.
+- El ranking usa el índice de puntos, golpes y fecha definido en `firestore.indexes.json`. Los récords personales quedan separados por invitación. En la cancha se puede jugar con las flechas, Espacio y Enter.
+
 ## Edición y publicación
 
 `privado/` está excluido de Git. La llave original debe conservarse por separado: no se publica ni se reemplaza. `web/privado/` contiene únicamente los recursos cifrados necesarios para la tarjeta.
@@ -22,6 +29,9 @@ Paquete de la tarjeta Firebase integrado desde `MYR-Spark (5).zip`. El organizad
 Para recuperar las plantillas editables, colocar la llave original en `privado/llave.txt` y ejecutar `node herramientas/recuperar.cjs`. No sobrescribe fuentes existentes. Después de editar `privado/fuentes/*.html`, ejecutar:
 
 ```
+python3 -B herramientas/confirmacion.py
+python3 -B herramientas/golf_accesible.py
+node herramientas/sobre.cjs
 node herramientas/medios.cjs > tests/integridad.json
 node herramientas/verificar.cjs --con-llave
 ```
@@ -36,15 +46,19 @@ firebase deploy --project casamiento-ryr --config firebase.boda.json --only host
 
 El Hosting sirve solamente `web/`. El organizador conserva su despliegue Netlify independiente. Crear o actualizar `main` no equivale a desplegar Firebase. Las reglas de la invitación están en myr.fragment.rules. Se integran con las reglas privadas del organizador en privado/firestore-propuesto.rules antes de publicar los cambios de acceso.
 
+El despliegue de reglas usa `firebase.reglas.json`. Hay que integrar `myr.fragment.rules` en las reglas vigentes del proyecto y guardar el resultado en `privado/firestore-propuesto.rules`. La versión de la raíz por sí sola solo contempla el organizador. Verificar la composición con el emulador y comparar la base con la versión remota antes de publicar con `--only firestore:rules`. El índice se publica por separado con `--only firestore:indexes`.
+
 ## Verificación
 
 ```
-node --test --test-concurrency=1 tests/motor.test.cjs tests/medios.test.cjs tests/portada.test.cjs tests/publicar.test.cjs tests/personal.test.cjs
+node --test --test-concurrency=1 tests/motor.test.cjs tests/medios.test.cjs tests/portada.test.cjs tests/publicar.test.cjs tests/personal.test.cjs tests/golf-ranking.test.cjs
 CHROME_PATH=/usr/bin/chromium node tests/personal-recorrido.cjs
 CHROME_PATH=/usr/bin/chromium node tests/recorrido.cjs
 CHROME_PATH=/usr/bin/chromium node tests/golf-recorrido.cjs
 ```
 
-Las pruebas de navegador usan Firebase simulado y datos ficticios; no escriben respuestas reales. Las pruebas de reglas separadas requieren dependencias y emulador de Firestore.
+Desde la raíz del repositorio, `node tests/organizador-recorrido.cjs` prueba el cierre de sesión, las copias locales, los pagos y el calendario. `node tests/integracion-vivo.cjs` recorre la integración entre tarjeta y organizador. Para comprobar los eventos de sincronización del SDK con reglas, usar `node tests/organizador-emulador.cjs` con `FIRESTORE_EMULATOR_HOST` apuntando a un emulador vacío en 127.0.0.1.
+
+Las demás pruebas de navegador usan Firebase simulado y datos ficticios; no escriben respuestas reales. Las pruebas de reglas separadas requieren dependencias y emulador de Firestore.
 
 Para reemplazar la segunda canción: `python herramientas/encadenar_musica.py --segunda ruta/cancion.mp3`, seguido del empaquetado habitual. Los originales y la secuencia MP3 permanecen en `privado/`; en Git se guardan solamente los recursos cifrados. La herramienta no reproduce ni transcribe audio.

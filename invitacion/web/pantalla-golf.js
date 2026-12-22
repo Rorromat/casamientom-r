@@ -3,7 +3,8 @@
 // (por ejemplo, Safari en el iPhone y algunos navegadores de mensajería).
 export function instalarPantalla(raiz){
   const cancha=raiz.querySelector('.cancha'),fin=cancha.querySelector('.fin');
-  const acciones=document.createElement('div'),ampliar=document.createElement('button');
+  const acciones=cancha.querySelector('.jf-acciones')||document.createElement('div');
+  const ampliar=document.createElement('button');
   const salir=document.createElement('button'),visor=document.createElement('dialog');
   const icono=trazo=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+trazo+'"/></svg>';
   acciones.className='jf-acciones';
@@ -13,7 +14,8 @@ export function instalarPantalla(raiz){
   ampliar.setAttribute('aria-label','Ampliar el juego a pantalla completa');
   ampliar.innerHTML=icono('M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5')+'Ampliar';
   acciones.append(ampliar);
-  cancha.prepend(acciones);
+  if(!acciones.parentNode)cancha.prepend(acciones);
+  acciones.hidden=!fin.hidden;
   salir.className='jf-salir';
   salir.setAttribute('aria-label','Salir de pantalla completa');
   salir.innerHTML=icono('M5 5l14 14M19 5L5 19');
@@ -29,10 +31,12 @@ export function instalarPantalla(raiz){
   function volverAlJuego(){
     if(reserva)return;
     const destino=cancha.querySelector(fin.hidden?'canvas':'.otra');
+    destino.focus({preventScroll:true});
     const r=destino.getBoundingClientRect();
     const altoNav=document.querySelector('#papel .nav')?.offsetHeight||0;
     if(r.top<altoNav||r.bottom>innerHeight){
-      destino.scrollIntoView({behavior:'instant',block:r.height>innerHeight-altoNav?'start':'center'});
+      // La cancha ya reserva la barra fija con scroll-margin-top.
+      destino.scrollIntoView({behavior:'instant',block:fin.hidden?'start':'center'});
     }
   }
   function cerrar(){
@@ -45,7 +49,6 @@ export function instalarPantalla(raiz){
     reserva.replaceWith(cancha);
     reserva=null;
     document.documentElement.classList.remove('golf-abierto');
-    if(fin.hidden)ampliar.focus({preventScroll:true});
     // Tras un giro, las secciones anteriores pueden ocupar otro alto.
     salida.then(()=>requestAnimationFrame(volverAlJuego));
   }
@@ -81,9 +84,10 @@ export function instalarPantalla(raiz){
 }
 
 const estilo=`
-  #juego .jf-acciones{
-    display:flex;align-items:center;justify-content:space-between;gap:4px;
-    margin:-5px 0 10px;border-bottom:1px solid #23386728
+  /* La versión corta usa una barra de 70px y no define --nav-alto. */
+  #juego .cancha:not(.jf-grande) canvas{scroll-margin-top:calc(var(--nav-alto,70px) + 10px)}
+  @media(orientation:landscape){
+    #juego .cancha:not(.jf-grande) canvas{width:min(100%,calc((100dvh - var(--nav-alto,70px) - 20px) * .5625))}
   }
   #juego .jf-acciones[hidden],#juego .jf-grande .jf-acciones{display:none}
   #juego .jf-ampliar,#juego .jf-salir{

@@ -26,7 +26,7 @@ function cliente(inicial){
   }throw Error('invalida');
  };
  const snap=(r,d)=>({id:r.split('/').pop(),exists:d!=null,data:()=>d,metadata:{fromCache:false,hasPendingWrites:false}});
- const ref=r=>({ruta:r,get:async()=>snap(r,await op('get',r))});
+ const ref=r=>({ruta:r,get:async()=>snap(r,await op('get',r)),update:d=>op('commit',[['update',r,d]])});
  const coleccion=r=>({doc:id=>ref(r+'/'+id),get:async()=>({docs:(await op('list',r)).map(d=>snap(r+'/'+d.id,d))}),onSnapshot(...args){const cb=args.find(x=>typeof x==='function');this.get().then(s=>cb({...s,metadata:{fromCache:false,hasPendingWrites:false}}));return ()=>{}}});
  const compat={doc:ref,collection:coleccion,runTransaction:async fn=>{
   const cambios=[];const result=await fn({get:async x=>snap(x.ruta,await op('get',x.ruta)),set:(r,d)=>cambios.push(['set',r.ruta,d]),update:(r,d)=>cambios.push(['update',r.ruta,d]),delete:r=>cambios.push(['delete',r.ruta])});

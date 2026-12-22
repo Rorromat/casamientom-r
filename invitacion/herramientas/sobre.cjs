@@ -15,7 +15,8 @@ function primerSobre(){
   'use strict';
   const q=id=>document.getElementById(id);
   const plantilla=q('inicioPlantilla');
-  if(!/^#i=[a-zA-Z0-9_-]{43}(?:&p=[A-Za-z0-9_-]{22}&n=[A-Za-z0-9_-]{1,640})?$/.test(location.hash)){
+  const recarga=!location.hash&&history.state?.myrRef&&performance.getEntriesByType('navigation')[0]?.type==='reload';
+  if(!recarga&&!/^#i=[a-zA-Z0-9_-]{43}(?:&p=[A-Za-z0-9_-]{22}&n=[A-Za-z0-9_-]{1,640})?$/.test(location.hash)){
     plantilla.remove();
     return;
   }
@@ -174,6 +175,43 @@ const ajustesCorta=`
  #sobre .lacre{width:62px}
 }
 `;
+
+// La portada y la tarjeta ya cargada comparten estas medidas. En horizontal
+// el nombre y los botones van al costado para dejar espacio para el reintento.
+function medidasSobre(corta){
+  return `
+#sobre .sobre-pie{max-width:calc(100vw - 24px);overflow-wrap:anywhere}
+#sobre .sobre-pie .para-personal{font:600 clamp(19px,5vw,26px)/1.25 Figtree,system-ui,sans-serif;margin:0 12px 12px}
+#sobre .sobre-pie:has(#inicioSimple:not([hidden])) #inicioSimple{position:static;transform:none;margin:0 auto}
+@media(max-height:760px){
+ #sobre{touch-action:pan-y;--ancho:min(81vw,56svh)}
+ #sobre .sobre-pie{top:calc(50% + var(--ancho) * .32 + 12px);max-height:calc(50svh - var(--ancho) * .32 - 16px);overflow-y:auto;overscroll-behavior:contain}
+ #sobre .sobre-pie .hand{font-size:18px;line-height:1.25}
+ #sobre .sobre-pie .solo{padding:0 8px;margin-top:0}
+ #sobre .sobre-pie :is(.para-personal,.invitado-personal){margin-bottom:4px}
+ #sobre .sobre-pie :is(.para-personal,.invitado-personal strong){font-size:19px}
+${corta?`
+ #sobre{gap:14px}
+ #sobre .env{width:min(84vw,440px,68svh)}
+ #sobre .sobre-pie{top:auto;max-height:calc(50svh - 18px)}
+ #sobre .sobre-pie .carga:empty{display:none}`:''}
+}
+@media(orientation:landscape) and (max-height:670px){
+ #sobre{--ancho:min(40vw,71svh);grid-template-columns:48% 52%;grid-template-rows:auto auto;align-content:center;gap:14px 0;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
+ #sobre .sobre-tit{position:static;grid-area:1 / 1}
+ #sobre .env{grid-area:${corta?'1 / 1 / 3':'2 / 1'};width:var(--ancho)}
+ #sobre .sobre-pie{grid-area:1 / 2 / 3;position:static;max-width:100%;max-height:calc(100svh - 60px);padding:2px 4px}
+ #sobre .sobre-pie .solo{display:block;margin:0 auto}
+ #sobre .sobre-pie .solo[hidden]{display:none}
+ #sobre .sobre-pie .carga{display:none}
+${corta?`
+ #sobre .env .para b{font-size:14px}
+ #sobre .env .ms{width:44px;height:44px;right:13px;bottom:14px}
+ #sobre .env .para{left:16px;bottom:14px}
+ #sobre .env .para small{font-size:11px}
+ #sobre .lacre{width:clamp(48px,16svh,66px)}`:''}
+}`;
+}
 const textura='<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140"><filter id="p"><feTurbulence baseFrequency=".74" numOctaves="3" type="fractalNoise" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(#p)" opacity=".14"/></svg>';
 
 function bloque(variante,marca){
@@ -190,7 +228,7 @@ function bloque(variante,marca){
   if(!sobre.includes('id="inicioSimple"')||(!corta&&!sobre.includes(marca))||
       /<script|<image|<iframe|<a |<audio|<video|<img|foreignObject|@import|\son\w+=|SRC\d+_|@gmail|https?:\/\/(?!www\.w3\.org\/2000\/svg)/i.test(css+sobre))
     throw Error('Revisá los recursos de la portada.');
-  return inicio+'\n<template id="inicioPlantilla"><div id="inicioMyr"><style>\n'+css.trim()+'\n</style>\n'+sobre+'\n</div></template>\n<script>('+primerSobre.toString()+')();</script>\n'+fin;
+  return inicio+'\n<template id="inicioPlantilla"><div id="inicioMyr"><style>\n'+css.trim()+'\n</style>\n'+sobre+'\n</div></template>\n<style id="myr-medidas-sobre">'+medidasSobre(corta)+'</style>\n<script>('+primerSobre.toString()+')();</script>\n'+fin;
 }
 
 function aplicar(html,variante,marca){

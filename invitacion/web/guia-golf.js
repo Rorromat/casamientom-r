@@ -113,6 +113,7 @@
     #jf-manual .jg-pasos strong{display:flex;gap:6px;align-items:center;margin:9px 0 5px;font:750 15px/1.22 var(--g-sans);color:var(--g-vino)}
     #jf-manual .jg-pasos strong span{display:grid;place-items:center;flex:none;width:21px;height:21px;color:white;border-radius:50%;background:var(--g-vino);font-size:12px}
     #juego #jf-manual .jg-pasos p{font-size:14px;line-height:1.4}
+    #juego #jf-manual .jg-teclas{margin-top:16px;font-size:14px}
     #juego #jf-manual h3{font:600 20px/1.2 var(--g-serif);color:var(--g-vino);margin:20px 0 6px}
     #juego #jf-manual h3:first-child{margin-top:0}
     #jf-manual .jg-base{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--g-linea);border:1px solid var(--g-linea);border-radius:12px;overflow:hidden;margin:12px 0}
@@ -162,16 +163,18 @@
     const estilo=document.createElement('style');estilo.textContent=estilos;
     const modal=document.createElement('dialog');
     modal.id='jf-manual';
+    modal.setAttribute('data-lenis-prevent','');
     modal.setAttribute('aria-labelledby','jf-manual-titulo');
     modal.innerHTML=`
       <div class="jg-cab">
-        <div><small>Golf en el castillo</small><h2 id="jf-manual-titulo" tabindex="-1" autofocus>Cómo jugar</h2></div>
+        <div><small>Golf en el castillo</small><h2 id="jf-manual-titulo" tabindex="-1">Cómo jugar</h2></div>
         <button type="button" data-guia-cerrar aria-label="Cerrar guía">${cruz}</button>
       </div>
-      <div class="jg-hojas" tabindex="0" role="region" aria-labelledby="jf-manual-titulo">
+      <div class="jg-hojas" tabindex="0" autofocus role="region" aria-labelledby="jf-manual-titulo">
         <div data-guia-pagina="1">
           <p>Son tres hoyos, <b>sin límite de golpes</b>. Tocá la cancha para empezar. Cuando emboques, tocá de nuevo para avanzar.</p>
           <ol class="jg-pasos">${pasos.map(([titulo,texto],i)=>`<li>${cuadro(i+1)}<strong><span aria-hidden="true">${i+1}</span>${titulo}</strong><p>${texto}</p></li>`).join('')}</ol>
+          <p class="jg-teclas"><b>Con teclado.</b> Seleccioná la cancha con Tab. Usá Enter para empezar y tirar, ← y → para apuntar, ↑ y ↓ para regular la fuerza. Mantené Mayús para ajustar de a poco.</p>
         </div>
         <div data-guia-pagina="2" hidden>
           <h3>Base por hoyo</h3>
@@ -209,7 +212,7 @@
       siguiente.hidden=!primera;
       $('.jg-pie span').textContent='Página '+n+' de 2';
       hojas.scrollTop=0;
-      if(modal.open)titulo.focus({preventScroll:true});
+      if(modal.open)hojas.focus({preventScroll:true});
     }
     abrir.onclick=()=>{mostrar(1);modal.showModal()};
     atras.onclick=()=>mostrar(1);

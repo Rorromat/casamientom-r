@@ -240,7 +240,7 @@
      return {invitados,total:invitados.length,omitidos};
    }
    function estadoVinculo(p,v,actual){
-     if(!v)return null;
+     if(!v?.appId)return null;
      const {appId,revision,recibo}=v;
      const vigente=!!actual&&actual.id===appId&&actual.nombre===v.nombreApp&&
        p.revision===revision&&p.recibo===recibo;
@@ -256,13 +256,18 @@
        const [p,v]=await Promise.all([t.get(respuestaDoc(id)),t.get(vinculoDoc(id))]);
        exigir(p&&p.id===id&&p.revision===revision&&p.recibo===recibo,'conflicto');
        exigir((v?.appId??null)===anterior,'conflicto');
-       if(v){
+       // El mismo chequeo protege de una sesión que intenta autoasociar
+       // una copia leída antes de la desvinculación manual.
+       exigir(!b.automatica||v?.appId!==null,'conflicto');
+       if(v?.appId){
          const ocupado=await t.get(asignadoDoc(anterior));
          exigir(v.id===id&&ocupado&&ocupado.id===id&&ocupado.appId===anterior&&
            ocupado.nombreApp===v.nombreApp&&ocupado.revision===v.revision&&ocupado.recibo===v.recibo,'conflicto');
        }
        if(quitar){
-         t.delete(vinculoDoc(id));t.delete(asignadoDoc(anterior));
+         if(b.personal)t.set(vinculoDoc(id),{id,appId:null,fecha:a.now()});
+         else t.delete(vinculoDoc(id));
+         t.delete(asignadoDoc(anterior));
          return {ok:true};
        }
        const actual=await t.getApp(appId),nombre=nombreApp(actual);
@@ -285,7 +290,8 @@
      const personas=docs.map(p=>{
        if(legacy)return {id:p.id,nombre:p.nombre,activo:!!p.pase,...version(p)};
        const v=asociados.get(p.id);
-       return {id:p.id,nombre:p.respuesta.nombre,...version(p),vinculo:estadoVinculo(p,v,porId.get(v?.appId))};
+       return {id:p.id,nombre:p.respuesta.nombre,...version(p),vinculo:estadoVinculo(p,v,porId.get(v?.appId)),
+         ...(v?.appId===null?{desvinculada:true}:{})};
      });
      personas.sort((x,y)=>x.id.localeCompare(y.id,'es',{numeric:true}));
      return {ok:true,inicializado:true,local:false,abierta:abierta(config),
@@ -302,7 +308,7 @@
      const vinculo=await a.tx(async t=>{
        const [p,v]=await Promise.all([t.get(respuestaDoc(id)),t.get(vinculoDoc(id))]);
        exigir(p&&lista[0]?.revision===p.revision&&lista[0]?.recibo===p.recibo,'conflicto');
-       if(!v)return null;
+       if(!v?.appId)return null;
        const actual=await t.getApp(v.appId);
        return estadoVinculo(p,v,{id:actual?.id,nombre:nombreApp(actual)});
      });

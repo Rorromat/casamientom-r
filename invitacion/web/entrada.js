@@ -1,17 +1,28 @@
-(() => {
+(async () => {
  'use strict';
- const enlace=window.MYRPersonal.leer(location.hash);
- const clave=enlace?.clave,personal=enlace?.personal;
  const $=s=>document.querySelector(s);
  const ligera=location.pathname.endsWith('confirmar.html');
  const variante=ligera?'confirmar':location.pathname.endsWith('corta.html')?'corta':'viajes';
  const texto=$('#mensaje'),titulo=$('#titulo'),reintentar=$('#otra'),simple=$('#simple'),espera=$('#espera');
  let enCurso=false,activo=true,controller;
  window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#i='))location.reload()});
- if(!clave)return;
+ const fragmento=location.hash;
+ if(!window.MYRPersonal){
+   if(fragmento.startsWith('#i=')||history.state?.myrRef){
+     window.MYRSobre?.error();
+     titulo.textContent='No pudimos cargar la invitación';
+     texto.textContent='Volvé a intentarlo cuando tengas señal.';
+     reintentar.onclick=()=>location.reload();
+     reintentar.hidden=false;
+   }
+   return;
+ }
+ const enlace=window.MYRPersonal.leer(fragmento||await window.MYRPersonal.retomar());
+ const clave=enlace?.clave,personal=enlace?.personal;
+ if(!clave){window.MYRSobre?.error(true);return}
  if(personal){
    const pie=$('.sobre-pie');
-   if(pie){const p=document.createElement('p');p.textContent='Para '+personal.nombre;p.style.cssText='font:600 clamp(19px,5vw,26px)/1.25 Figtree,system-ui,sans-serif;margin:0 12px 12px;overflow-wrap:anywhere';pie.prepend(p)}
+   if(pie){const p=document.createElement('p');p.textContent='Para '+personal.nombre;p.className='para-personal';pie.prepend(p)}
  }
  simple.onclick=()=>{
    activo=false;controller?.abort();location.replace('/confirmar.html'+enlace.hash);
@@ -179,7 +190,7 @@
      })]);
      if(!activo)return;
      if(!/^\s*<!doctype html>/i.test(html)||!html.includes('id="estadoRSVP"')||!html.trimEnd().endsWith('</html>'))throw Error('integridad');
-     if(location.hash!==enlace.hash)return location.reload();
+     if(location.hash!==fragmento)return location.reload();
      const adaptada=html.replace('^#i=([A-Za-z0-9_-]{43})$', '^#i=([A-Za-z0-9_-]{43})(?:&p=[A-Za-z0-9_-]{22}&n=[A-Za-z0-9_-]+)?$');
      const base=personal?window.MYRPersonal.formulario(adaptada,personal):formularioComun(adaptada);
      const tarjeta=ligera?base:window.MYRMovil(base,variante);
@@ -187,7 +198,10 @@
      window.MYRSobre?.terminar();
      document.open();
      document.addEventListener('myr:formulario',accionesDelDia,{once:true});
+     if(!fragmento)window.MYRInicio=enlace.hash;
      document.write(tarjeta);document.close();
+     delete window.MYRInicio;
+     window.MYRPersonal.recordar(enlace.hash);
      window.addEventListener('pagehide',e=>{if(!e.persisted)controller.abort()},{once:false});
    }catch(e){
      if(!activo)return;

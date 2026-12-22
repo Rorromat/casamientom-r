@@ -322,11 +322,35 @@ M259 581V494Q259 462 300 437Q341 462 341 494V581Z"/>
  <div class="sobre-pie"><div class="hand" role="status" aria-live="polite">Tocá el sello para abrir</div><span class="sr" id="carga" aria-live="polite"></span><button class="solo" type="button" id="solo">Ver los datos de la fiesta</button><button id="inicioSimple" class="solo" hidden type="button">Confirmar sin fotos</button></div>
 </div>
 </div></template>
+<style id="myr-medidas-sobre">
+#sobre .sobre-pie{max-width:calc(100vw - 24px);overflow-wrap:anywhere}
+#sobre .sobre-pie .para-personal{font:600 clamp(19px,5vw,26px)/1.25 Figtree,system-ui,sans-serif;margin:0 12px 12px}
+#sobre .sobre-pie:has(#inicioSimple:not([hidden])) #inicioSimple{position:static;transform:none;margin:0 auto}
+@media(max-height:760px){
+ #sobre{touch-action:pan-y;--ancho:min(81vw,56svh)}
+ #sobre .sobre-pie{top:calc(50% + var(--ancho) * .32 + 12px);max-height:calc(50svh - var(--ancho) * .32 - 16px);overflow-y:auto;overscroll-behavior:contain}
+ #sobre .sobre-pie .hand{font-size:18px;line-height:1.25}
+ #sobre .sobre-pie .solo{padding:0 8px;margin-top:0}
+ #sobre .sobre-pie :is(.para-personal,.invitado-personal){margin-bottom:4px}
+ #sobre .sobre-pie :is(.para-personal,.invitado-personal strong){font-size:19px}
+
+}
+@media(orientation:landscape) and (max-height:670px){
+ #sobre{--ancho:min(40vw,71svh);grid-template-columns:48% 52%;grid-template-rows:auto auto;align-content:center;gap:14px 0;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
+ #sobre .sobre-tit{position:static;grid-area:1 / 1}
+ #sobre .env{grid-area:2 / 1;width:var(--ancho)}
+ #sobre .sobre-pie{grid-area:1 / 2 / 3;position:static;max-width:100%;max-height:calc(100svh - 60px);padding:2px 4px}
+ #sobre .sobre-pie .solo{display:block;margin:0 auto}
+ #sobre .sobre-pie .solo[hidden]{display:none}
+ #sobre .sobre-pie .carga{display:none}
+
+}</style>
 <script>(function primerSobre(){
   'use strict';
   const q=id=>document.getElementById(id);
   const plantilla=q('inicioPlantilla');
-  if(!/^#i=[a-zA-Z0-9_-]{43}(?:&p=[A-Za-z0-9_-]{22}&n=[A-Za-z0-9_-]{1,640})?$/.test(location.hash)){
+  const recarga=!location.hash&&history.state?.myrRef&&performance.getEntriesByType('navigation')[0]?.type==='reload';
+  if(!recarga&&!/^#i=[a-zA-Z0-9_-]{43}(?:&p=[A-Za-z0-9_-]{22}&n=[A-Za-z0-9_-]{1,640})?$/.test(location.hash)){
     plantilla.remove();
     return;
   }

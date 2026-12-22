@@ -18,7 +18,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    for(const g of list('invitados'))FB.remU['invitados/'+g.id]=g.u;
    FB.db.batch=()=>{
     const ops=[];
-    return {set:(ref,data)=>ops.push([ref,data]),commit:()=>FB.db.runTransaction(async t=>{for(const [ref,data] of ops)t.set(ref,data)})};
+    return {set:(ref,data,opts)=>ops.push([ref,data,opts]),commit:()=>FB.db.runTransaction(async t=>{for(const [ref,data,opts] of ops)t[opts?.merge?'update':'set'](ref,data)})};
    };
    navigator.share=()=>{throw Error('No debe abrir el menú genérico')};
    window.open=()=>window.bloqueada?null:({document:{body:{}},location:{replace:url=>window.destinos.push(url)},close(){},closed:false});
@@ -27,6 +27,25 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
   assert.equal(await page.evaluate(()=>!!find('invitados','demo_maria').invitacionEnviada),false);
   await page.evaluate(()=>window.bloqueada=false);
   await page.waitForSelector('#fAsiste:enabled');
+  await page.fill('#qInv','maria');
+  assert.equal(await page.locator('#listInv .item').count(),1);
+  await page.fill('#qInv','');
+  await page.click('#agregarInvitado');await page.fill('#e_n1','X');await page.click('#e_save');
+  assert(await page.locator('#e_n1').evaluate(e=>!e.checkValidity()));
+  await page.click('#sheet .x');
+  assert.equal(await page.locator('#listInv .item').count(),2);
+  await page.evaluate(()=>{
+   window.lecturasQA=[];
+   const collection=FB.db.collection;
+   FB.db.collection=r=>{
+    const c=collection(r),leer=c.get;
+    c.get=async opts=>{
+     if(opts?.source==='server')window.lecturasQA.push(r);
+     return leer(opts);
+    };
+    return c;
+   };
+  });
   await page.selectOption('#fAsiste','unsent');
   assert.equal(await page.locator('#listInv .item').count(),2);
   for(const [id,nombre] of [['demo_maria','María Prueba'],['demo_juan','Juan Prueba']]){
@@ -44,6 +63,10 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    },id));
    assert.equal(await page.locator('#listInv [data-whatsapp-myr="'+id+'"]').count(),0);
   }
+  assert(!await page.evaluate(()=>window.lecturasQA.includes('invitados')),'Cada envío debe leer solo una ficha');
+  await page.evaluate(async()=>RsvpApp.padron(await FB.db.collection('invitados').get()));
+  await page.waitForTimeout(400);
+  assert(!await page.evaluate(()=>window.lecturasQA.some(x=>x.endsWith('myrGolf'))),'Actualizar asistencia en Fiesta no requiere leer las partidas');
   await page.selectOption('#fAsiste','sent');
   assert.equal(await page.locator('#listInv .item').count(),2);
   assert.equal(await page.locator('#listInv .myr-estado.enviada').first().innerText(),'Esperando respuesta');
@@ -93,7 +116,63 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
    assert(await page.locator('#listInv [data-whatsapp-myr]').evaluateAll(botones=>botones.every(b=>b.offsetWidth>=44&&b.offsetHeight>=44)));
   }
+  await page.selectOption('#fAsiste','all');
+  await page.click('#listInv [data-edit=invitados][data-id=demo_maria]');
+  await page.click('#myr-ficha [data-envio-myr]');await page.click('#sheet .x');
+  await page.evaluate(async()=>{
+   // Otro dispositivo editó la ficha. La escritura del envío tarda y en el
+   // medio llega el snapshot anterior, todavía sin la marca.
+   const doc=FB.db.doc;
+   await doc('invitados/demo_maria').update({nombre:'Mariana Prueba',grupo:'Trabajo',nota:'Cambio remoto',u:2});
+   FB.db.doc=r=>{
+    const ref=doc(r),guardar=ref.update;
+    if(r==='invitados/demo_maria')ref.update=d=>new Promise(resolve=>{window.terminarEnvio=()=>resolve(guardar(d))});
+    return ref;
+   };
+  });
+  await page.click('#listInv [data-whatsapp-myr=demo_maria]');
+  await page.waitForFunction(()=>window.terminarEnvio);
+  await page.evaluate(async()=>{
+   const arr=(await FB.db.collection('invitados').get()).docs.map(d=>d.data());
+   recibir('invitados',arr);
+  });
+  assert.match(await page.locator('#listInv [data-id=demo_maria] .myr-estado').innerText(),/Esperando respuesta/);
+  await page.evaluate(()=>window.terminarEnvio());
+  const guardado=()=>page.evaluate(async()=>(await FB.db.doc('invitados/demo_maria').get()).data());
+  const m=await guardado();
+  assert.deepEqual([m.nombre,m.grupo,m.nota,m.u,m.invitacionEnviada],['Mariana Prueba','Trabajo','Cambio remoto',2,true]);
+  await page.evaluate(async()=>{
+   const g=find('invitados','demo_maria');
+   g.invitacionEnviada=false;g.grupo='Familia';stamp(g);await push(true);
+  });
+  assert.equal((await guardado()).invitacionEnviada,true);
+  assert.equal((await guardado()).grupo,'Familia');
+  // Guardar e invitar en el mismo turno, antes de que corra el debounce.
+  await page.click('#agregarInvitado');await page.fill('#e_n1','Ana Nueva');
+  await page.evaluate(()=>{
+   const id=NUEVO.id;
+   document.querySelector('#e_save').click();
+   document.querySelector('#listInv [data-whatsapp-myr="'+id+'"]').click();
+  });
+  await page.waitForFunction(()=>window.destinos.length===6);
+  const nuevo=new URL(await page.evaluate(()=>window.destinos.at(-1))).searchParams.get('text').split('\n').at(-1);
+  assert.equal(Buffer.from(new URLSearchParams(new URL(nuevo).hash.slice(1)).get('n'),'base64url').toString(),'Ana Nueva');
+  await page.click('#segInvView [data-iv=confirmaciones]');
+  await page.click('#myr-panel [data-tab=enlaces]');
+  await page.waitForSelector('#myr-panel [data-enviar=demo_maria]');
+  const alta=async(id,nombre,pendiente)=>page.evaluate(async({id,nombre,pendiente})=>{
+   await FB.db.runTransaction(t=>t.set(FB.db.doc('invitados/'+id),{id,nombre,d:false,u:1}));
+   const snap=await FB.db.collection('invitados').get();
+   RsvpApp.padron({...snap,metadata:{fromCache:false,hasPendingWrites:pendiente}});
+   recibir('invitados',snap.docs.map(d=>d.data()));
+  },{id,nombre,pendiente});
+  await alta('qa_clara','Clara Prueba',false);
+  await page.waitForSelector('#myr-panel [data-enviar=qa_clara]');
+  await alta('qa_luz','Luz Prueba',true);
+  await page.click('#myr-panel #refresh');
+  await page.waitForSelector('#myr-panel [data-enviar=qa_luz]');
   assert.deepEqual(errores,[]);
-  console.log('OK: WhatsApp en lista, ficha y panel, bloqueos, filtros, corrección manual y guardado sin cambiar asistencia ni Save the date.');
+  console.log('OK: WhatsApp en lista, ficha y panel, bloqueos, filtros, validación y acciones simultáneas sin pisar ediciones.');
+  console.log('OK: alta e invitación inmediata, enlaces nuevos, refresco del padrón y lecturas acotadas.');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e.message);process.exitCode=1});

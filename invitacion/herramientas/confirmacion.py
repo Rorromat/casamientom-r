@@ -12,6 +12,9 @@ def cambiar(s, original, nuevo):
     return s.replace(original, nuevo, 1)
 
 def transformar(s):
+    return revisar_respuesta(preparar_formulario(s))
+
+def preparar_formulario(s):
     if 'function mostrarRespuesta(' in s:
         return aclarar(s)
     s = cambiar(s, "      if(asiste&&!canciones.length)return error('Recomendanos un tema para la pista.',q('c1'));", "")
@@ -128,6 +131,92 @@ def aclarar(s):
 #f #eleccionRSVP:empty,#juego #asistenciaGolf[hidden]{display:none!important}
 #f .pie-confirmacion{""")
     s=cambiar(s, "      zona.dataset.estado='enviando';", "      zona.dataset.estado='enviando';\n      if(q('asistenciaGolf'))q('asistenciaGolf').hidden=true;")
+    return s
+
+def revisar_respuesta(s):
+    """Se aplica también a las tarjetas que ya tenían canciones opcionales."""
+    if 'id="avisoDieta"' in s:
+        return s
+    # Al recargar, tomar el enlace solo en la clausura inicial de la tarjeta.
+    # No se vuelve a escribir en la URL ni se incluye en el HTML generado.
+    s=cambiar(s, '  const clave = /^#i=', """  const fragmento = window.MYRInicio || location.hash;
+  delete window.MYRInicio;
+  const clave = /^#i=""")
+    s=cambiar(s, '$/.exec(location.hash);', '$/.exec(fragmento);')
+    if 'id="juego"' in s:
+        s=cambiar(s, 'new URLSearchParams(location.hash.slice(1))', 'new URLSearchParams(fragmento.slice(1))')
+    s=cambiar(s, 'id="dietaOtra" maxlength=', 'id="dietaOtra" aria-describedby="avisoDieta" maxlength=')
+    i=s.index('</fieldset>',s.index('id="dietaSet"'))
+    s=s[:i]+'<p class="aviso" id="avisoDieta" role="alert"></p>'+s[i:]
+    s=cambiar(s, '#f #faltaEnviar:empty,#f #aviso:empty', """#f #avisoDieta{margin:6px 0 0;color:#7a1f38;font:600 15px/1.4 Figtree,system-ui,sans-serif}
+#f #avisoDieta:empty,#f #faltaEnviar:empty,#f #aviso:empty""")
+    s=cambiar(s, "      aviso.textContent=mensaje;", """      if(campo===q('dietaOtra'))q('avisoDieta').textContent=mensaje;
+      else aviso.textContent=mensaje;""")
+    s=cambiar(s, "      q('dietaL').style.display = q('d5').checked ? 'grid' : 'none';", """      q('dietaL').style.display = q('d5').checked ? 'grid' : 'none';
+      if(!asiste||!q('d5').checked)limpiarErrorDieta();""")
+    s=cambiar(s, "    function limpiar(){", """    function limpiarErrorDieta(){
+      q('avisoDieta').textContent='';
+      q('dietaOtra').removeAttribute('aria-invalid');
+    }
+    q('dietaOtra').addEventListener('input',limpiarErrorDieta);
+    function limpiar(){""")
+    s=cambiar(s, "      if(!c.checked)return;", """      if(!c.checked){
+        if(!chips.some(opcion=>opcion.checked))q('d0').checked=true;
+        return;
+      }""")
+    s=cambiar(s, "      mostrar(q('asisteSet'));", """      mostrar(form.querySelector('input[name="asiste"]:checked')||q('a-si'));""")
+    s=cambiar(s, "        zona.dataset.estado='sin-red';", """        zona.dataset.estado='sin-red';
+        const alertaGolf=q('asistenciaGolf');
+        if(alertaGolf){
+          alertaGolf.textContent='Todavía no pudimos verificar tu respuesta. Dejá esta página abierta mientras reintentamos el envío.';
+          alertaGolf.hidden=false;
+        }""")
+    s=cambiar(s, "      if(avisoGolf)avisoGolf.hidden=tipo!=='listo';", """      if(avisoGolf){
+        avisoGolf.hidden=tipo!=='listo';
+        if(tipo==='listo')avisoGolf.textContent='Tu asistencia sigue pendiente. Para avisarnos si venís, completá la confirmación más arriba.';
+      }""")
+    s=cambiar(s, """      }else{
+        sinAcceso(d.error);
+        mostrar(zona);""", """      }else if(d.error==='cerrada'&&ultima){
+        // No se guardó la corrección. Mostrar qué respuesta continúa vigente.
+        mostrarRespuesta(ultima);
+        editar.hidden=true;
+        texto.textContent+=' Las confirmaciones están cerradas. No pudimos guardar el cambio. Escribinos por privado.';
+        mostrar(zona);
+        refrescarRecibo();
+      }else{
+        sinAcceso(d.error);
+        mostrar(zona);""")
+    s=cambiar(s, """    window.addEventListener('online',guardar);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)guardar()});""", """    // La consulta en segundo plano nunca oculta el comprobante ni interrumpe
+    // una edición. Otra pestaña o teléfono pudo actualizar esta invitación.
+    let verificando=false;
+    async function refrescarRecibo(){
+      const anterior=actual;
+      const vigente=()=>!ocupado&&!pendiente&&actual===anterior&&zona.dataset.estado==='recibido';
+      if(verificando||!vigente()||q('nombre').type!=='hidden')return;
+      verificando=true;
+      try{
+        const d=await post(JSON.stringify({accion:'estado',token}));
+        if(!vigente()||!d.ok||!d.respuesta||typeof d.abierta!=='boolean'||d.revision<revision)return;
+        if(d.revision===revision&&editar.hidden===!d.abierta)return;
+        revision=d.revision;
+        actual=d.recibo;
+        mostrarRespuesta(d.respuesta);
+        editar.hidden=!d.abierta;
+        if(!d.abierta)texto.textContent+=' Las confirmaciones están cerradas.';
+      }catch{/* Sin conexión sigue visible el último comprobante verificado. */}
+      finally{verificando=false}
+    }
+    function volver(){
+      if(document.hidden)return;
+      if(pendiente)guardar();
+      else refrescarRecibo();
+    }
+    window.addEventListener('online',guardar);
+    window.addEventListener('focus',volver);
+    window.addEventListener('pageshow',e=>{if(e.persisted)volver()});
+    document.addEventListener('visibilitychange',volver);""")
     return s
 
 ESTILO = """<style>
