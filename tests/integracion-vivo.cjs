@@ -89,10 +89,11 @@ function adaptador(){
   await a.click('#myr-panel [data-tab=cocina]');assert.match(await a.locator('#myr-panel #table').innerText(),/Sin lactosa/);
   await a.click('#myr-panel [data-tab=golf]');
   const token=new URLSearchParams(hash.slice(1)).get('i');
-  const result=await p.evaluate(b=>window.MYRSpark.enviar(b),{accion:'golf_guardar',token,intento:randomUUID(),nombre:g.nombre,puntos:10000,golpes:5});
+  const result=await p.evaluate(b=>window.MYRSpark.enviar(b),{accion:'golf_guardar',token,intento:randomUUID(),nombre:g.nombre,puntos:10000,golpes:35});
   assert.equal(result.ok,true);
   await a.waitForFunction(()=>document.querySelector('#myr-panel').shadowRoot.querySelector('#table').textContent.includes('Ana Muñoz'));
   assert.match(await a.locator('#myr-panel #table').innerText(),/10[. ,]?000/);
+  assert.equal(await a.locator('#myr-panel #table').getByText('35',{exact:true}).count(),1);
   assert.equal((await db.list('myrRespuestas')).length,1);assert.equal((await db.list('myrRespuestas'))[0].revision,4);
   assert.deepEqual(await db.get('invitados/'+g.id),g);assert.deepEqual(errors,[]);
   console.log('OK: nueva dieta, nueva canción y puntaje del juego llegan en vivo; sin duplicar invitados ni alterar el padrón.');

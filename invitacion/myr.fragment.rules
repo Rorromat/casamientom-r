@@ -343,8 +343,11 @@
       function myrPartidaValida(id, d) {
         return myrUUID(id) && myrCampos(d, ['nombre','puntos','golpes','creado'])
           && myrTexto(d.nombre, 2, 120) && d.nombre.matches('^[^<>\\x00-\\x1F\\x7F]+$')
-          && d.golpes is int && d.golpes >= 3 && d.golpes <= 12
-          && d.puntos is int && (d.puntos > 0 || (d.puntos == 0 && d.golpes == 12)) && d.puntos <= 35700 - 2000 * (d.golpes - 3)
+          && d.golpes is int && d.golpes >= 3 && d.golpes <= 9007199254740991
+          // Cero en los tres hoyos desde el sexto golpe de cada uno, o reintento de la versión de 12 golpes.
+          && d.puntos is int && (d.puntos > 0 || (d.puntos == 0 && (d.golpes == 12 || d.golpes >= 18)))
+          // El exceso de golpes de un hoyo no descuenta la base de los otros dos.
+          && d.puntos <= (d.golpes < 8 ? 35700 - 2000 * (d.golpes - 3) : 25700)
           && d.creado == request.time && request.time < timestamp.date(2027, 3, 7) + duration.value(3, 'h');
       }
       match /myrGolfAcceso/{uid} {

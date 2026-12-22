@@ -326,7 +326,11 @@
      const {puntos,golpes,intento}=b;
      let nombre;
      if(guardar){
-       exigir(uuid.test(intento)&&Number.isInteger(golpes)&&golpes>=3&&golpes<=12&&Number.isInteger(puntos)&&(puntos>0||puntos===0&&golpes===12)&&puntos<=35700-2000*(golpes-3));
+       exigir(uuid.test(intento)&&Number.isSafeInteger(golpes)&&golpes>=3);
+       // Todos los golpes extra pueden ser de un solo hoyo. Al sexto su base ya vale cero.
+       const maximo=35700-2000*Math.min(5,golpes-3);
+       // También se aceptan reintentos de la versión anterior (tres hoyos de cuatro golpes).
+       exigir(Number.isInteger(puntos)&&puntos<=maximo&&(puntos>0||puntos===0&&(golpes===12||golpes>=18)));
        nombre=texto(b.nombre,2,120);exigir(!/[<>\x00-\x1f\x7f]/.test(nombre));
      }
      const p=await a.get(pase(h));exigir(p,'enlace');

@@ -239,6 +239,13 @@ test('El ranking publica diez alias, evita partidas duplicadas y conserva todas 
   rechazado(await enviar({accion:'golf_leer', token}));
 });
 
+test('Golf sin tope de golpes, con base independiente por hoyo y reintentos de la versión anterior',async()=>{
+  const {enviar,token}=await preparar();
+  const guardar=(golpes,puntos)=>enviar({accion:'golf_guardar',token,intento:randomUUID(),nombre:'Prueba',golpes,puntos});
+  for(const [g,p] of [[7,27700],[8,25700],[12,0],[18,0],[30,0],[33,1050],[1002,25700]]) valido(await guardar(g,p));
+  for(const [g,p] of [[7,27701],[8,25701],[13,25701],[33,-1],[17,0],[10.5,500],[2**53,100]]) rechazado(await guardar(g,p));
+});
+
 test('Respaldo MYR-1 de 200 personas y 400 envíos. Cien asistentes y cien ausencias', async () => {
   const {admin, enviar, llave} = await preparar([]);
   const enlaces = [];

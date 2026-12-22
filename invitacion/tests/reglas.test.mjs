@@ -312,9 +312,12 @@ if (!host) {
     await denegar(leer(segundo,ruta));
     await denegar(leer(admin,ruta));
     await denegar(crear(visitante,marcador('codigo'),marca()));
-    for (const d of [{puntos:35701},{puntos:-1},{puntos:33701,golpes:4},{golpes:13},{golpes:2},
+    for (const d of [{puntos:35701},{puntos:-1},{puntos:33701,golpes:4},{golpes:2},
+      {golpes:13,puntos:25701},{golpes:17,puntos:0},{golpes:30,puntos:-1},{golpes:30.5,puntos:500},
       {creado:sdk.Timestamp.fromMillis(1)},{nombre:'<x>'},{nombre:'a'.repeat(121)},{extra:true}])
       await denegar(crear(visitante,r,{...marca(),...d}));
+    for (const [golpes,puntos] of [[7,27700],[8,25700],[12,0],[18,0],[30,0],[33,1050],[1002,25700]])
+      await ok(crear(visitante,marcador(randomUUID()),{...marca(),golpes,puntos}));
     await ok(crear(visitante,r,marca()));
     await ok(leer(visitante,r));
     await ok(listar(visitante,'myrGolf',sdk.orderBy('puntos','desc'),sdk.limit(10)));
