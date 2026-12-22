@@ -65,16 +65,26 @@ function adaptador(){
   const link=new URL(await a.evaluate(()=>window.envioQA)).searchParams.get('text').split('\n').at(-1);
   const hash=new URL(link).hash,p=await page();await p.goto(cardOrigin+'/confirmar.html'+hash);
   await p.waitForSelector('#estadoRSVP[data-estado=listo]',{state:'attached'});
-  async function si(dieta,cancion){await p.click('label[for=a-si]');await p.locator('#f .chips label').filter({hasText:dieta}).click();if(cancion){await p.click('#opcionesDJ:not([open]) summary');await p.fill('#c1',cancion)}await p.click('#enviar');await p.waitForSelector('#estadoRSVP[data-estado=recibido]')}
-  await si('Vegetariana','');
+  async function si(dietas,cancion){
+   await p.click('label[for=a-si]');
+   for(const dieta of dietas)await p.locator('#f .chips label').filter({hasText:dieta}).click();
+   if(cancion){await p.click('#opcionesDJ:not([open]) summary');await p.fill('#c1',cancion)}
+   await p.click('#enviar');await p.waitForSelector('#estadoRSVP[data-estado=recibido]');
+  }
+  await si(['Celíaca','Vegetariana'],'');
   assert.match(await p.innerText('#tituloRSVP'),/Asistencia confirmada/);
-  assert.deepEqual((await db.list('myrRespuestas'))[0].respuesta.canciones,[]);
+  const primera=(await db.list('myrRespuestas'))[0].respuesta;
+  assert.deepEqual(primera.restricciones,['Vegetariana','Celíaca (sin TACC)']);
+  assert.deepEqual(primera.canciones,[]);
   // Debe reflejarse aunque el panel de confirmaciones nunca se haya abierto.
   await a.waitForFunction(()=>document.querySelector('#iFinal').textContent==='1');
   assert.equal((await db.list('myrVinculos'))[0].appId,g.id);
   console.log('OK: respuesta personal vinculada y asistencia actualizada sin abrir ni refrescar el panel.');
   await a.click('[data-iv=confirmaciones]');await a.click('#myr-panel [data-tab=cocina]');
-  await a.waitForFunction(()=>document.querySelector('#myr-panel').shadowRoot.querySelector('#table').textContent.includes('Vegetariana'));
+  const cocina=a.locator('#myr-panel #table tbody tr');
+  await cocina.filter({hasText:g.nombre}).filter({hasText:'Vegetariana'}).filter({hasText:'Celíaca (sin TACC)'}).waitFor();
+  assert.equal(await cocina.count(),1,'Dos restricciones de la misma invitada deben ocupar una sola fila');
+  console.log('OK: Celíaca y Vegetariana se guardan juntas y aparecen en una sola fila de Cocina.');
   await a.click('#myr-panel [data-tab=dj]');assert.equal(await a.locator('#myr-panel #table tbody tr').count(),0);
   await p.click('#editarRSVP');await p.click('#opcionesDJ summary');await p.fill('#c1','Tema Uno');await p.click('#enviar');
   await p.waitForSelector('#estadoRSVP[data-estado=recibido]');
@@ -85,7 +95,7 @@ function adaptador(){
   await a.locator('#myr-panel #search').evaluate(e=>e.blur());
   await a.waitForFunction(()=>!document.querySelector('#myr-panel').shadowRoot.querySelector('#table').textContent.includes('Tema Uno'));
   console.log('OK: corrección a no asistir actualiza asistencia y DJ; una actualización durante la búsqueda se aplica al salir.');
-  await p.click('#editarRSVP');await si('Sin lactosa','Tema Dos');
+  await p.click('#editarRSVP');await si(['Sin lactosa'],'Tema Dos');
   await a.waitForFunction(()=>document.querySelector('#myr-panel').shadowRoot.querySelector('#table').textContent.includes('Tema Dos'));
   await a.click('#myr-panel [data-tab=cocina]');assert.match(await a.locator('#myr-panel #table').innerText(),/Sin lactosa/);
   await a.click('#myr-panel [data-tab=golf]');
@@ -122,7 +132,7 @@ function adaptador(){
   await a.click('#myr-panel #unlink');await a.click('#myr-panel #confirmUnlink');
   await a.waitForSelector('#myr-panel #detail[open]',{state:'detached'});
   await sesion.waitForFunction(()=>RsvpApp.totales(list('invitados')).info.includes('1 por revisar'));
-  await p.click('#editarRSVP');await si('Vegetariana','');
+  await p.click('#editarRSVP');await si(['Vegetariana'],'');
   await a.click('#myr-panel #refresh');
   await a.waitForSelector('#myr-panel [data-tab=review]');
   assert.equal((await vinculo()).appId,null);

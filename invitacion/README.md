@@ -17,6 +17,7 @@ Paquete de la tarjeta Firebase integrado desde `MYR-Spark (5).zip`. El organizad
 
 ## Confirmaciones, privacidad y golf
 
+- Las casillas de restricciones alimentarias permiten marcar varias opciones. El comprobante personal muestra la lista guardada y Cocina reúne las indicaciones de cada invitado en una sola fila.
 - La tarjeta deja marcada «Ninguna» cuando se quita la última restricción y señala en el mismo campo si falta aclarar «Otra». Al volver a una tarjeta con comprobante, comprueba si hubo cambios desde otro dispositivo.
 - Al volver de un enlace externo, las dos versiones recuperan el botón a la misma altura con el sobre abierto. Por si el navegador vuelve a crear la página, la entrada del historial guarda el acceso y el borrador cifrados. La clave de sesión se guarda en la pestaña al salir y se elimina al regresar. Si se descartan tanto esa sesión como la memoria, hace falta volver al enlace original.
 - La recarga de una pestaña conserva el acceso en memoria hasta 15 minutos mediante SharedWorker. Si el navegador no lo admite o finaliza el proceso, se puede usar el enlace original. El comprobante guardado sigue disponible.

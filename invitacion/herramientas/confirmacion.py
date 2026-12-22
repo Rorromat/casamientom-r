@@ -12,7 +12,63 @@ def cambiar(s, original, nuevo):
     return s.replace(original, nuevo, 1)
 
 def transformar(s):
-    return revisar_respuesta(preparar_formulario(s))
+    return menu_multiple(revisar_respuesta(preparar_formulario(s)))
+
+def menu_multiple(s):
+    """Casillas independientes y detalle de la respuesta confirmada en las tres tarjetas."""
+    if 'id="menuRSVP"' in s:
+        return s
+    inicio=s.index('<fieldset class="campo caja" id="dietaSet"')
+    fin=s.index('</fieldset>',inicio)
+    campo=s[inicio:fin].replace('id="dietaSet"', 'id="dietaSet" aria-describedby="ayudaDieta"')
+    campo=campo.replace('Contanos cuál y de quién','Contanos qué necesitás')
+    campo,n=re.subn(r'(?<=data-ico="comida"></span>)[^<]+</legend>',
+        'Restricciones alimentarias</legend>',campo)
+    assert n==1
+    campo=cambiar(campo, '<div class="chips">', """<p id="ayudaDieta">Podés marcar más de una opción.</p>
+          <div class="chips">""")
+    # El control nativo y su etiqueta comparten la misma fila táctil.
+    campo,n=re.subn(r'(<input type="checkbox" id="d[0-5]" [^>]+><label for="d[0-5]">[^<]+</label>)',
+        r'<div class="opcionDieta">\1</div>',campo)
+    assert n==6
+    s=s[:inicio]+campo+s[fin:]
+    s=cambiar(s,"Elegí una opción o marcá «Ninguna».","Marcá tus restricciones o elegí «Ninguna».")
+    s=cambiar(s,"""      if(!c.checked){
+        if(!chips.some(opcion=>opcion.checked))q('d0').checked=true;
+        return;
+      }
+      if (c.id==='d0')chips.forEach(o=>{if(o!==c)o.checked=false});
+      else q('d0').checked=false;""","""      const ninguna=q('d0');
+      if(c===ninguna&&c.checked){
+        for(const opcion of chips)if(opcion!==ninguna)opcion.checked=false;
+      }
+      ninguna.checked=!chips.some(opcion=>opcion!==ninguna&&opcion.checked);""")
+    s=cambiar(s,'<p id="detalleRSVP"></p>',"""<p id="detalleRSVP"></p>
+      <p id="menuRSVP" hidden><strong>Restricciones alimentarias</strong><span></span></p>""")
+    s=cambiar(s,'      zona.dataset.estado = tipo;',"""      zona.dataset.estado = tipo;
+      q('menuRSVP').hidden=true;
+      q('menuRSVP').querySelector('span').textContent='';""")
+    s=cambiar(s,"        q('calendarioRSVP').href=q('agendar').href;", """        // Solo mostrar los datos de la respuesta que recibió comprobante.
+        if(r.restricciones?.length){
+          const menu=q('menuRSVP');
+          menu.querySelector('span').textContent=r.restricciones.map(d=>d==='Otra'?r.dietaOtra:d).join(' · ');
+          menu.hidden=false;
+        }
+        q('calendarioRSVP').href=q('agendar').href;""")
+    return cambiar(s,'</head>',ESTILO_MENU+'</head>')
+
+ESTILO_MENU="""<style>
+#f #soloSi #dietaSet #ayudaDieta{margin:0 0 12px;text-align:left;color:#394c6b;font:500 15px/1.4 Figtree,system-ui,sans-serif}
+#f #soloSi #dietaSet .chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(133px,48%)),1fr));gap:8px;align-items:stretch;margin:0}
+#f #dietaSet .opcionDieta{position:relative;display:grid;min-width:0;scroll-margin-block:80px}
+#f #dietaSet .opcionDieta input{position:absolute;right:10px;top:50%;transform:translateY(-50%);margin:0;padding:0;opacity:1;pointer-events:auto;accent-color:#22385f;width:18px;height:18px;min-height:0;cursor:pointer;appearance:auto}
+#f #soloSi #dietaSet .opcionDieta label{display:flex;align-items:center;justify-content:flex-start;min-height:50px;margin:0;padding:8px 36px 8px 11px;text-align:left;text-wrap:balance;-webkit-tap-highlight-color:transparent;font:500 15px/1.25 Figtree,system-ui,sans-serif;border-radius:12px;cursor:pointer;touch-action:manipulation;border:1px solid #c9cbd0;background:#fffefa;color:#22385f;overflow-wrap:anywhere}
+#f #soloSi #dietaSet input:checked+label{border-color:#22385f;background:#ebf0f8;box-shadow:inset 0 0 0 .5px #22385f}
+#f #dietaSet input:focus-visible+label{outline:3px solid #7a1f38;outline-offset:2px}
+#estadoRSVP #menuRSVP:not([hidden]){display:grid;gap:4px;line-height:1.4;color:#21395a;border-block:1px solid #c4d9cf;padding:12px 0;margin:4px 0;font-size:16px;overflow-wrap:anywhere}
+#estadoRSVP #menuRSVP strong{font:600 14px/1.4 Figtree,system-ui,sans-serif;color:#1d5a46}
+</style>"""
+
 
 def preparar_formulario(s):
     if 'function mostrarRespuesta(' in s:

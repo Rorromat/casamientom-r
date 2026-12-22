@@ -15,8 +15,8 @@ require('../web/motor.js');
   server=servidor(cifrados);await new Promise(r=>server.listen(0,'127.0.0.1',r));const root='http://127.0.0.1:'+server.address().port;
   browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||(fs.existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined),args:['--no-sandbox','--mute-audio']});
   const errores=[];
-  const pagina=async(width=390)=>{
-   const p=await browser.newPage({viewport:{width,height:844},reducedMotion:'reduce'});
+  const pagina=async(width=390,movil=false)=>{
+   const p=await browser.newPage({viewport:{width,height:844},isMobile:movil,hasTouch:movil,reducedMotion:'reduce'});
    await p.addInitScript(()=>{Date.now=()=>Date.parse('2026-12-20T12:00:00Z')});
    await p.exposeFunction('almacenQA',operaciones(db));
    await p.route(/^https?:/,r=>r.request().url().startsWith(root+'/')?r.continue():r.abort());
@@ -34,6 +34,70 @@ require('../web/motor.js');
    assert(!page.url().includes('#i='));
    assert(await page.evaluate(()=>window.MYRInicio===undefined));
   }
+  async function probarDietas(){
+   for(const [v,id,ancho] of [['viajes',7,390],['corta',8,360],['confirmar',9,320]]){
+    await probarMenu(v,id,ancho);
+   }
+  }
+  async function probarMenu(v,id,ancho){
+   const nombre='Prueba de menú '+v,url=root+'/'+v+'.html'+link(nombre,id);
+   const ambas=['Vegetariana','Celíaca (sin TACC)'];
+   async function abrir(estado){
+    const t=await pagina(ancho,true);
+    await t.goto(url);
+    await t.waitForSelector('#estadoRSVP[data-estado='+estado+']',{state:'attached'});
+    if(v!=='confirmar'){
+     await t.tap('#solo');
+     await t.waitForSelector('#sobre.abierto',{state:'attached'});
+    }
+    return t;
+   }
+   async function seleccion(t,esperadas){
+    const elegidas=await t.locator('#dietaSet .chips input:checked + label').allTextContents();
+    assert.deepEqual(elegidas.map(s=>s.trim()),esperadas);
+   }
+   async function guardar(t,esperadas,revision){
+    await t.tap('#enviar');
+    await t.waitForSelector('#estadoRSVP[data-estado=recibido][data-asiste=si]');
+    assert.equal(await t.innerText('#menuRSVP span'),esperadas.join(' · '));
+    const registros=(await db.list('myrRespuestas')).filter(d=>d.respuesta.nombre===nombre);
+    assert.equal(registros.length,1);
+    assert.equal(registros[0].revision,revision);
+    assert.deepEqual(registros[0].respuesta.restricciones,esperadas);
+   }
+   const t=await abrir('listo');
+   await t.tap('label[for=a-si]');
+   await seleccion(t,['Ninguna']);
+   await t.tap('label[for=d3]');await t.tap('label[for=d1]');
+   await seleccion(t,ambas);
+   assert.match(await t.innerText('#ayudaDieta'),/más de una/);
+   assert(await t.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await t.locator('#dietaSet').evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
+   assert(await t.locator('#dietaSet .chips input').evaluateAll(inputs=>inputs.every(c=>{
+    const r=c.getBoundingClientRect();
+    return r.width>=16&&r.height>=16&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===c;
+   })),'Todas las casillas deben poder tocarse directamente');
+   if(process.env.MYR_CAPTURAS)await t.locator('#dietaSet').screenshot({path:process.env.MYR_CAPTURAS+'/menu-'+v+'.png',animations:'disabled'});
+   await t.tap('label[for=d0]');
+   await seleccion(t,['Ninguna']);
+   await t.tap('#d1');await t.tap('#d3');
+   await seleccion(t,ambas);
+   await guardar(t,ambas,1);
+   if(process.env.MYR_CAPTURAS)await t.locator('#estadoRSVP').screenshot({path:process.env.MYR_CAPTURAS+'/recibo-'+v+'.png',animations:'disabled'});
+   await t.close();
+   console.log('OK móvil '+v+': Celíaca y Vegetariana juntas en ambos órdenes, Ninguna excluyente y guardado sin canción.');
+   const otro=await abrir('recibido');
+   assert.equal(await otro.innerText('#menuRSVP span'),ambas.join(' · '));
+   await otro.tap('#editarRSVP');
+   assert(await otro.isHidden('#menuRSVP'));
+   await seleccion(otro,ambas);
+   await otro.tap('label[for=d4]');
+   await guardar(otro,[...ambas,'Sin lactosa'],2);
+   await otro.close();
+   assert.deepEqual(errores,[]);
+   console.log('OK en otro dispositivo: ambas seleccionadas al actualizar y tercera restricción guardada en la misma respuesta.');
+  }
+  if(process.argv.includes('--dietas'))return await probarDietas();
   const p=await pagina();
   await p.goto(root+'/confirmar.html'+link('María Muñoz',1));
   await p.waitForSelector('#estadoRSVP[data-estado=listo]',{state:'attached'});
@@ -74,6 +138,7 @@ require('../web/motor.js');
     assert(Math.abs(a.y-b.y)<2&&a.x+a.width<=b.x,'Agendar y Cómo llegar deben quedar lado a lado');
   }
   assert.match(await p.innerText('#tituloRSVP'),/Asistencia confirmada/);
+  assert.equal(await p.innerText('#menuRSVP span'),'Sin apio');
   await ubicacion(p,'#agendaRSVP');
   await p.click('#editarRSVP');
   assert(await p.isChecked('#a-si'));assert(await p.isChecked('#d5'));
@@ -158,6 +223,7 @@ require('../web/motor.js');
    await recargar(t);
    await t.close();
   }
+  await probarDietas();
   assert.deepEqual(errores,[]);
   console.log('OK: nombre Unicode, envío, corrección, dos invitados, otra sesión, alias visibles, video 57 s, móvil y escritorio.');
  }finally{await browser?.close();if(server?.listening)await new Promise(r=>server.close(r));fs.rmSync(dir,{recursive:true,force:true})}
