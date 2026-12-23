@@ -1757,6 +1757,11 @@ function iniciar(){
 #detail .gestion-vinculo .actions{padding:8px 0}
 
 .myr-rsvp .toolbar{margin-bottom:18px}
+.myr-rsvp :is(.titulo,.chip,.cuenta,.variante,.variante label){min-width:0}
+.myr-rsvp .variante label{max-width:100%}
+.myr-rsvp .variante select{min-height:44px}
+/* El formulario está en un Shadow DOM, fuera de los estilos generales de la app. */
+.myr-rsvp :is(.filters,.variante,#detail) :is(input,select,textarea){font-size:16px;min-width:0;max-width:100%}
 .myr-rsvp .tablero{box-shadow:none}
 .myr-rsvp .resumen{padding:18px 20px 0}
 .myr-rsvp .barra{height:6px;margin-top:12px}
@@ -1809,7 +1814,7 @@ function iniciar(){
  .myr-rsvp .explain{padding:8px 14px 0}
  .myr-rsvp .filters{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;padding:12px 14px}
  .myr-rsvp .filters .find{grid-column:1/-1}
- .myr-rsvp .filters select{width:100%;font-size:14px}
+ .myr-rsvp .filters select{width:100%}
  .myr-rsvp .filters .btn{width:44px;grid-column:2;justify-self:end;padding:0}
  .myr-rsvp .filters:not(:has(select)) .find{grid-column:1}
  .myr-rsvp .filters .find input{border-radius:12px}
@@ -1861,7 +1866,7 @@ function iniciar(){
 #detail .golf-mejor div+div>small{color:#774d15;font-weight:700}
 @container myr-panel (max-width:480px){
  .myr-rsvp .t-golf{padding-inline:9px}
- .myr-rsvp #table .t-golf button{padding:11px 0;gap:7px;grid-template-columns:28px minmax(0,1fr) auto 14px;font-size:15px}
+ .myr-rsvp #table .t-golf button{padding:11px 0;gap:7px;grid-template-columns:28px minmax(0,1fr) auto 16px;font-size:15px}
  .myr-rsvp .golf-puesto{width:26px;height:26px;font-size:13px}
  .myr-rsvp .t-golf strong{font-size:16px}
  #detail .golf-historial li{font-size:14px;padding:11px 6px}

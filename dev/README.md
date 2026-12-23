@@ -1,5 +1,9 @@
 # Vista de prueba
 
+## Ancho de la app en celulares
+
+Desde la raíz del repositorio, `node tests/viewport-organizador.cjs` simula gestos táctiles en Chromium y comprueba los controles de las seis secciones con y sin conexión. `node tests/ancho-confirmaciones.cjs` revisa el panel a distintos anchos con 215 invitados de prueba. Se puede usar `MYR_WEBKIT=1` para verificar las vistas en WebKit si está instalado. El gesto de dos dedos se simula solo en Chromium.
+
 ## Golf del organizador
 
 En Invitados → Confirmaciones → Golf se muestra el mejor puntaje por jugador, con su historial al tocar la fila. El CSV incluye todo el ranking filtrado. El respaldo privado conserva todas las partidas. Las actualizaciones de golf usan la suscripción que ya recibe el panel.
