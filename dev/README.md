@@ -1,5 +1,15 @@
 # Vista de prueba
 
+## Golf del organizador
+
+En Invitados → Confirmaciones → Golf se muestra el mejor puntaje por jugador, con su historial al tocar la fila. El CSV incluye todo el ranking filtrado. El respaldo privado conserva todas las partidas. Las actualizaciones de golf usan la suscripción que ya recibe el panel.
+
+- `node --test tests/golf-paridad.test.cjs` compara la clasificación y el filtro de `rsvp.js` con los de la invitación. Si se actualiza alguno de esos dos bloques, sincronizarlo en ambos paquetes.
+- `node tests/golf-organizador.cjs` prueba el historial y los cambios de puesto con datos ficticios en celular y escritorio.
+- `node tests/organizador-emulador.cjs` comprueba el guardado desde la tarjeta, la actualización en vivo y el respaldo. Requiere un emulador de Firestore vacío en `FIRESTORE_EMULATOR_HOST=127.0.0.1:PUERTO` y la configuración local de pruebas de la invitación.
+
+## Vista local de la invitación y el organizador
+
 Sirve la invitación en `/ver` y el organizador en `/organizador`, con dos invitados ficticios y un almacén ficticio en el navegador. No usa Firebase real ni requiere llamadas a una API para abrir la invitación. El estado inicial y los links de prueba se conservan entre reinicios del servidor. Los links de WhatsApp de esta vista apuntan a la propia vista de prueba.
 
 Con las fuentes privadas disponibles, preparar los medios de prueba una vez:

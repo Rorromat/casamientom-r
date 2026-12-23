@@ -55,6 +55,40 @@ assert.equal(await p.evaluate(()=>JSON.stringify([S,FB.ultimo,localStorage]).inc
 console.log('OK creado en la misma sesión, invitación enviada, confirmado y vinculado automáticamente. Config privada excluida.');
 await validar(g.motor.comun(envio(clave,personal.nombre,false,1),personal.id,true));
 await p.waitForFunction(()=>RsvpApp.totales(list('invitados')).no===1);
+// Usar los dos SDK contra la misma base aislada, incluyendo una ronda previa a los perfiles.
+await p.click('#segInvView [data-iv=confirmaciones]');
+await p.click('#myr-panel [data-tab=golf]');
+const jugador=createHash('sha256').update('myr:ranking:v1:'+personal.id).digest('hex');
+const partida=(puntos,perfil=true)=>validar(g.motor.enviar({
+ accion:'golf_guardar',token:clave,intento:require('node:crypto').randomUUID(),nombre:personal.nombre,
+ puntos,golpes:7,...(perfil?{jugador}:{})
+}));
+await partida(20700,false);
+await partida(16000);
+const boton=p.locator('#myr-panel [data-golf]');
+await boton.first().waitFor();
+assert.equal(await boton.count(),1);
+assert.match(await boton.innerText(),/20[. ,]?700/);
+await boton.click();
+const historial=p.locator('#myr-panel .golf-historial');
+await historial.locator('li').nth(1).waitFor();
+assert.match(await historial.locator('.golf-mejor').innerText(),/20[. ,]?700/);
+await partida(25100);
+await historial.locator('li').nth(2).waitFor();
+assert.match(await historial.locator('.golf-mejor').innerText(),/25[. ,]?100/);
+await p.click('#myr-panel #close');
+assert.equal(await boton.count(),1);
+assert.match(await boton.innerText(),/25[. ,]?100/);
+const verPartidas=async()=>(await base.f.getDocsFromServer(base.f.collection(org.db,org.ruta('myrGolf')))).docs.map(doc=>[doc.id,doc.data()]);
+const guardadas=await verPartidas();
+assert.equal(guardadas.length,3);
+await p.locator('#myr-panel .descargas summary').click();
+const [descarga]=await Promise.all([p.waitForEvent('download'),p.click('#myr-panel #backup')]);
+const copia=JSON.parse(fs.readFileSync(await descarga.path(),'utf8'));
+await descarga.delete();
+assert.deepEqual(copia.partidas.map(d=>d.puntos),[25100,20700,16000]);
+assert.deepEqual(await verPartidas(),guardadas);
+console.log('OK golf en vivo desde la tarjeta, tres rondas intactas y respaldo completo.');
 assert.deepEqual(errores,[]);
 console.log('OK cambio a No');
 }finally{if(browser)await browser.close();if(env)await env.cleanup();}

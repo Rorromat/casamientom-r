@@ -33,7 +33,8 @@ function adaptador(){
   await RsvpApp.sesion(user);renderAll();go('invitados');
  };
 }
-(async()=>{
+module.exports={adaptador};
+if(require.main===module)(async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'myr-integracion-'));let app,tarjeta,browser;
  try{
   const fixture=await preparar(dir),db=memoria('organizador'),key=fs.readFileSync(fixture.llave,'utf8').trim();

@@ -394,6 +394,49 @@
 /* Confirmaciones de la invitación. Usa la sesión y los permisos del organizador. */
 (() => {
 'use strict';
+// Misma clasificación y exclusión que la invitación. tests/golf-paridad.test.cjs
+// verifica estos dos bloques contra las fuentes del juego sin cargar sus SDK.
+ // Las partidas anteriores a la identificación por tarjeta solo llevan el nombre.
+ // Se asocian a un perfil si es el único con ese alias. Ante homónimos, se
+ // conservan en una fila histórica aparte sin atribuirlas a la persona equivocada.
+ const aliasGolf=s=>s.trim().replace(/\s+/g,' ').toLowerCase().normalize('NFC');
+ const tiempoGolf=t=>typeof t==='number'?t:t.toMillis();
+ const porMarca=(x,y)=>y.puntos-x.puntos||x.golpes-y.golpes||tiempoGolf(x.creado)-tiempoGolf(y.creado);
+ function clasificarGolf(partidas,historial){
+   const perfiles=new Map(),grupos=new Map();
+   for(const p of partidas)if(p.jugador){
+     const alias=aliasGolf(p.nombre);
+     if(!perfiles.has(alias))perfiles.set(alias,p.jugador);
+     else if(perfiles.get(alias)!==p.jugador)perfiles.set(alias,null);
+   }
+   for(const p of partidas){
+     const alias=aliasGolf(p.nombre);
+     const jugador=p.jugador||perfiles.get(alias);
+     const clave=jugador||'alias:'+alias;
+     let grupo=grupos.get(clave);
+     if(!grupo){
+       grupo={mejor:p,jugador,vueltas:[]};
+       grupos.set(clave,grupo);
+     }
+     if(porMarca(p,grupo.mejor)<0)grupo.mejor=p;
+     if(historial)grupo.vueltas.push(p);
+   }
+   if(historial){
+     const alias=aliasGolf(historial.nombre);
+     const clave=historial.jugador||perfiles.get(alias)||'alias:'+alias;
+     return (grupos.get(clave)?.vueltas||[]).sort(porMarca);
+   }
+   return [...grupos.values()].map(({mejor,jugador})=>jugador?{...mejor,jugador}:mejor).sort(porMarca);
+ }
+   const huellaExcluida='1505dc0f87fdc72bafe1a5b2c0d62e6127376ee0b5b5cffcfbb42289ee1b091c';
+   const texto=new TextEncoder();
+   async function excluir({nombre}){
+     const alias=aliasGolf(nombre);
+     const digest=await crypto.subtle.digest('SHA-256',texto.encode(alias));
+     return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')===huellaExcluida;
+   }
+
+
 const mounts=new WeakMap();
 const invitacion='https://casamiento-mili-y-rorro.web.app/';
 window.montarConfirmaciones=function montarConfirmaciones(root,servicios){
@@ -456,6 +499,87 @@ const perPage=40;
 let page=0,actualizado=null,people=[],data=null,tab='all',filter='all',search='',busy=false,noticeTimer;
 let guests=[],byId=new Map(),assigned=new Map(),links=null,variante='viajes';
 let syncTimer;
+// Vista derivada del mismo snapshot que recibe el organizador. No escribe en
+// Firestore ni modifica los objetos del respaldo. El filtro se calcula una vez por alias.
+const exclusionesGolf=new Map();
+const formatoGolf=new Intl.NumberFormat('es-AR');
+const fechaGolf=new Intl.DateTimeFormat('es-AR',{...zona,day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+let turnoGolf=0,rondasGolf=[],rankingGolf=[],detalleGolf=null,errorGolf=false;
+async function recibirGolf(partidas,desdePanel=false){
+ const turno=++turnoGolf;
+ try{
+   const ocultas=await Promise.all(partidas.map(p=>{
+     const clave=aliasGolf(p.nombre);
+     if(!exclusionesGolf.has(clave))exclusionesGolf.set(clave,excluir(p));
+     return exclusionesGolf.get(clave);
+   }));
+   if(disposed||turno!==turnoGolf)return;
+   rondasGolf=partidas.filter((p,i)=>!ocultas[i]);
+   rankingGolf=clasificarGolf(rondasGolf);
+   errorGolf=false;
+ }catch{
+   if(disposed||turno!==turnoGolf)return;
+   exclusionesGolf.clear();
+   errorGolf=true;rondasGolf=[];rankingGolf=[];
+ }
+ if(desdePanel||!data||tab!=='golf')return;
+ // Un puntaje nuevo no interrumpe la búsqueda ni cierra el historial abierto.
+ table();
+ if(dialog.open&&detalleGolf)mostrarRondas();
+}
+function filaGolf({data:[puesto,nombre,puntos,golpes]}){
+ const pts=formatoGolf.format(puntos);
+ return '<li><button type="button" data-golf="'+puesto+'" aria-haspopup="dialog" aria-label="'+
+   esc('Puesto '+puesto+', '+nombre+', '+pts+' puntos en '+golpes+' golpes. Ver historial')+'">'+
+   '<span class="golf-puesto">'+puesto+'</span><span class="golf-datos"><span class="golf-nombre">'+esc(nombre)+'</span>'+
+   '<small><span>'+esc(golpes)+'</span> golpes</small></span>'+
+   '<strong class="golf-puntos">'+esc(pts)+' <small>pts</small></strong>'+
+   '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></li>';
+}
+function tablaGolf(lines){
+ const total=lines.length;
+ page=Math.min(page,Math.max(0,Math.ceil(total/10)-1));
+ const hasta=Math.min(total,(page+1)*10);
+ const vacio=errorGolf?'No pudimos cargar el ranking. Tocá Actualizar para volver a intentarlo.':
+   search?'No hay jugadores para esta búsqueda':'Todavía no hay partidas para mostrar';
+ $('#table').innerHTML=total?'<ol class="t-golf" aria-label="Ranking de invitados">'+lines.slice(0,hasta).map(filaGolf).join('')+'</ol>'+
+   (hasta<total?'<button type="button" id="golf-mas">Ver más jugadores</button>':''):
+   '<div class="empty">'+icon('golf')+'<h3>'+vacio+'</h3></div>';
+ $('#count').textContent=(hasta<total?hasta+' de ':'')+total+(total===1?' jugador':' jugadores');
+ $('#export').disabled=!total;
+}
+function mostrarRondas(){
+ const lista=$('.golf-historial');
+ if(!lista)return;
+ const vueltas=clasificarGolf(rondasGolf,detalleGolf);
+ const mejor=vueltas[0];
+ const n=vueltas.length;
+ $('#golf-cantidad').textContent=n===0?'No hay partidas para mostrar.':n===1?'1 partida':n+' partidas · De la más reciente a la más antigua';
+ lista.innerHTML=vueltas.sort((a,b)=>b.creado-a.creado).map(p=>{
+   const record=p===mejor;
+   return '<li'+(record?' class="golf-mejor"':'')+'><div><time datetime="'+new Date(p.creado).toISOString()+'">'+
+     esc(fechaGolf.format(p.creado))+'</time><small>'+esc(p.golpes)+' golpes</small></div>'+
+     '<div><strong>'+esc(formatoGolf.format(p.puntos))+' <small>pts</small></strong>'+
+     (record?'<small>Mejor partida</small>':'')+'</div></li>';
+ }).join('');
+}
+function abrirGolf(puesto){
+ const g=rankingGolf[puesto-1];
+ if(!g)return;
+ detalleGolf=g;
+ modal('Historial de partidas',g.nombre,'<p class="small" id="golf-cantidad" role="status"></p>'+
+  '<ol class="golf-historial" aria-labelledby="modal-title" tabindex="0"></ol>');
+ mostrarRondas();
+}
+dialog.addEventListener('close',()=>{
+ if(!detalleGolf)return;
+ const g=detalleGolf;
+ detalleGolf=null;
+ // Si la tabla cambió de orden, devolver el foco al jugador que abrió el modal.
+ const pos=rankingGolf.findIndex(p=>g.jugador?p.jugador===g.jugador:aliasGolf(p.nombre)===aliasGolf(g.nombre));
+ if(!disposed&&tab==='golf')($('[data-golf="'+(pos+1)+'"]')||$('#golf-mas')||$('#search'))?.focus({preventScroll:true});
+});
+
 function notice(text,problem=false){
  if(disposed)return;
  const area=$('#notice');
@@ -466,6 +590,7 @@ function notice(text,problem=false){
 function limpiar(){
  clearTimeout(noticeTimer);
  people=[];data=null;guests=[];byId.clear();assigned.clear();links=null;
+ turnoGolf++;rondasGolf=[];rankingGolf=[];detalleGolf=null;exclusionesGolf.clear();
  if(dialog.open)dialog.close();
  dialog.replaceChildren();main.replaceChildren();
  $('#notice').textContent='';$('#notice').hidden=true;$('#visto').textContent='';
@@ -524,9 +649,13 @@ const group=g=>[g.grupo,g.origen].filter(Boolean).join(' · ');
 const info=g=>esc([group(g),g.id].filter(Boolean).join(' · '));
 const stage=p=>!roster()?'Ensayo':current(p)?'Vinculada':p.vinculo?'Revisar vínculo':'Sin vincular';
 async function reload(forzar=false){
+ const turno=turnoGolf;
  const next=await api({accion:'listar',forzar});
  if(next.inicializado===false){fallo('La invitación todavía no está configurada.');return false}
  if(!Array.isArray(next.personas)||!Array.isArray(next.organizador?.invitados)||!Array.isArray(next.partidas))throw new Error('temporal');
+ // Una notificación más nueva tiene prioridad sobre una consulta en curso.
+ if(turno===turnoGolf)await recibirGolf(next.partidas,true);
+ if(disposed)return false;
  const before=roster();
  data={...next,personas:next.personas.map(p=>({...p}))};
  people=data.personas.filter(p=>typeof p.respuesta?.asiste==='boolean')
@@ -553,12 +682,12 @@ const tabs={
  cocina:['Cocina','cocina','Menús especiales e indicaciones de quienes confirmaron que vienen y ya tienen un vínculo vigente.'],
  dj:['DJ','music','Pedidos de quienes confirmaron que vienen y ya tienen un vínculo vigente. Cada tema cuenta una vez por persona.'],
  mensajes:['Mensajes','mail','Mensajes de los invitados, incluso los que todavía no vincularon. Tocá el nombre para ver la respuesta.'],
- golf:['Golf','golf','Cada partida guardada tiene su propio puesto. Los alias pueden repetirse y quedan separados de la lista de invitados.']
+ golf:['Golf','golf','El mejor puntaje de cada persona. Tocá un nombre para ver sus partidas.']
 };
 const rosterFilters={all:'Toda la lista',wait:'Pendientes',verbal:'De palabra',yes:'Asisten',no:'No asisten'};
 function filters(){
  if(tab==='roster')return rosterFilters;
- if(tab==='golf')return {all:'Todas las partidas',top:'Top 10'};
+ if(tab==='golf')return {all:'Todos los jugadores',top:'Top 10'};
  if(tab==='enlaces')return {all:'Todos',unsent:'Falta invitar',sent:'Esperando respuesta',wait:'Pendientes',yes:'Asisten',no:'No asisten'};
  if(tab==='cocina'||tab==='dj')return null;
  const options={all:'Todas',yes:'Respondieron que sí',no:'Respondieron que no'};
@@ -606,7 +735,7 @@ function panel(){
    (tab==='enlaces'?'<div class="variante"><label>Versión <select id="variante"><option value="viajes">Viajes</option><option value="corta">Corta</option><option value="confirmar">Solo confirmación</option></select></label>'+
      '<button id="share" class="org-filter" type="button">Link general</button></div>':'')+
    '</div>'+
-   '<div class="filters"><label class="find">'+icon('search')+'<input id="search" type="search" autocomplete="off" aria-label="Buscar en esta vista" placeholder="'+(tab==='dj'?'Buscar tema o artista…':tab==='golf'?'Buscar por alias…':tab==='enlaces'?'Buscar invitado…':'Buscar nombre…')+'" value="'+esc(search)+'"></label>'+
+   '<div class="filters"><label class="find">'+icon('search')+'<input id="search" type="search" autocomplete="off" aria-label="Buscar en esta vista" placeholder="'+(tab==='dj'?'Buscar tema o artista…':tab==='golf'?'Buscar jugador…':tab==='enlaces'?'Buscar invitado…':'Buscar nombre…')+'" value="'+esc(search)+'"></label>'+
    (options?'<select id="state" aria-label="Filtrar">'+Object.entries(options).map(([val,label])=>'<option value="'+val+'"'+(filter===val?' selected':'')+'>'+label+'</option>').join('')+'</select>':'')+
    '<button class="btn" id="export" aria-label="Descargar CSV de esta vista">'+icon('down')+'<span>CSV</span></button></div><div id="table"></div></section>'+
    '<p class="small" id="count" role="status"></p>'+
@@ -684,15 +813,10 @@ function rows(vista=tab,filtro=filter,consulta=search){
    enlaces:['Nombre original','ID en la app','Grupo','Origen','Asistencia final','Estado de invitación','Link personal']
  }[tab]||['Nombre escrito','Respuesta recibida','Estado','Nombre original','ID en la app','Asistencia final','Menú','Canciones','Mensaje','Recibo','Versión','Fecha y hora (Argentina)','ID de respuesta'];
  if(tab==='golf'){
-   const partidas=[...data.partidas].sort((a,b)=>b.puntos-a.puntos||a.golpes-b.golpes||a.creado-b.creado);
-   const numeros=new Intl.NumberFormat('es-AR');
-   for(const [i,g] of partidas.entries()){
+   for(const [i,g] of rankingGolf.entries()){
      if(filter==='top'&&i>=10)break;
      if(!matchText(normalized(g.nombre),search))continue;
-     const puesto=i+1,hora=fecha(g.creado);
-     const rango='<span class="rank">'+puesto+'.º</span>'+(puesto<=10?'<span class="top-ten">Top 10</span>':'');
-     lines.push({data:[puesto,g.nombre,g.puntos,g.golpes,hora],
-       view:[rango,'<b>'+esc(g.nombre)+'</b>','<strong>'+esc(numeros.format(g.puntos))+'</strong>',esc(g.golpes),esc(hora)]});
+     lines.push({data:[i+1,g.nombre,g.puntos,g.golpes,fecha(g.creado)]});
    }
    return {heads,csvHeads,lines};
  }
@@ -770,6 +894,7 @@ function table(){
    return;
  }
  const {heads,lines}=rows();
+ if(tab==='golf')return tablaGolf(lines);
  const pages=Math.max(1,Math.ceil(lines.length/perPage));
  page=Math.min(page,pages-1);
  const start=page*perPage,end=Math.min(lines.length,start+perPage);
@@ -1015,7 +1140,12 @@ function navigate(view,option='all'){
 main.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b||busy||b.disabled)return;
  const d=b.dataset;
- if(d.step){page+=Number(d.step);table();$('.list').scrollIntoView({block:'start'})}
+ if(d.golf)abrirGolf(Number(d.golf));
+ else if(b.id==='golf-mas'){
+   const desde=(++page)*10;
+   table();frame.querySelectorAll('[data-golf]')[desde]?.focus({preventScroll:true});
+ }
+ else if(d.step){page+=Number(d.step);table();$('.list').scrollIntoView({block:'start'})}
  else if(d.filter){if(d.filter==='review')navigate('review');else servicios.irLista(d.filter)}
  else if(d.tab)navigate(d.tab);
  else if(d.person){const p=people.find(p=>p.id===d.person);if(p)run(b,()=>details(p))}
@@ -1058,7 +1188,7 @@ function sincronizar(){
  }
  return actualizar();
 }
-const control={desmontar,actualizar,verInvitado,sincronizar};
+const control={desmontar,actualizar,verInvitado,sincronizar,recibirGolf};
 mounts.set(root,control);
 window.addEventListener('pageshow',alVolver);
 actualizar();
@@ -1230,6 +1360,13 @@ async function personales(c,a,id){
  }
  return {ok:true,token:r.token,invitados:lista};
 }
+// El identificador se usa solo para agrupar partidas en el panel. No se
+// incluye en los CSV ni se copia al padrón o a la planilla compartida.
+function partidasPanel(docs){
+ return docs.map(({nombre,puntos,golpes,creado,jugador})=>({
+   nombre,puntos,golpes,creado:typeof creado==='number'?creado:creado.toMillis(),...(jugador?{jugador}:{})
+ }));
+}
 async function ejecutar(c,b){
  comprobar(c);
  if(!permitidas.has(b.accion))throw Error('invalida');
@@ -1248,10 +1385,8 @@ async function ejecutar(c,b){
   }
  }
  if(r.ok&&b.accion==='listar'&&r.inicializado&&!b.soloAsistencia){
-  const docs=await a.list('myrGolf');
-  r.partidas=docs.map(g=>({nombre:g.nombre,puntos:g.puntos,golpes:g.golpes,creado:g.creado.toMillis()}));
+  r.partidas=partidasPanel(await a.list('myrGolf'));
   comprobar(c);
-  c.golfPendiente=false;elem('myr-nuevos').hidden=true;
  }
  if(r.ok&&(b.accion==='vincular'||b.accion==='desvincular')){
   c.secuencia++;
@@ -1288,7 +1423,7 @@ function firma(d){
 function resumen(c,d,desdePanel=false){
  if(c!==ctx||!c.ok||!d?.organizador)return;
  const ultima=firma(d);
- if(desdePanel){c.panelFirma=ultima;if(!c.golfPendiente)elem('myr-nuevos').hidden=true}
+ if(desdePanel){c.panelFirma=ultima;elem('myr-nuevos').hidden=true}
  const nombres=new Map(d.organizador.invitados.map(g=>[g.id,g.nombre]));
  const mapa=new Map(),asignados=new Map();
  const personas=d.personas.filter(p=>typeof p.respuesta?.asiste==='boolean');
@@ -1311,7 +1446,7 @@ function resumen(c,d,desdePanel=false){
  refrescarLista();
  if(!desdePanel&&panel){
   const cambio=!!c.panelFirma&&c.panelFirma!==ultima;
-  elem('myr-nuevos').hidden=!(cambio||c.golfPendiente);
+  elem('myr-nuevos').hidden=!cambio;
   if(cambio)panel.sincronizar();
  }
 }
@@ -1484,10 +1619,9 @@ function escucharDatos(c,r){
  const unsub=FB.db.collection(pref+r).onSnapshot({includeMetadataChanges:true},snap=>{
   if(c!==ctx||!c.ok||snap.metadata?.hasPendingWrites)return;
   if(snap.metadata?.fromCache){c.live.delete(r);return}
-  const previo=c.live.has(r);
   c.live.set(r,snap.docs.map(doc=>doc.data()));
   if(r!=='myrGolf')avisar(c);
-  else if(previo&&panel){c.golfPendiente=true;elem('myr-nuevos').hidden=false;panel.sincronizar()}
+  else if(panel)panel.recibirGolf(partidasPanel(c.live.get(r)));
  },e=>{
   if(c!==ctx)return;
   c.live.delete(r);c.subs.delete(r);
@@ -1695,6 +1829,42 @@ function iniciar(){
  .myr-rsvp .revisar b{font-size:12px}
  .myr-rsvp #plazo{gap:8px}
  .myr-rsvp #plazo small{font-size:11px}
+}
+/* Golf. Una fila por jugador y las demás vueltas dentro del historial. */
+.myr-rsvp .t-golf,.myr-rsvp .golf-historial{list-style:none;margin:0;padding:0;font-variant-numeric:tabular-nums}
+.myr-rsvp .t-golf{border-top:1px solid var(--line);padding-inline:14px}
+.myr-rsvp .t-golf li+li,.myr-rsvp .golf-historial li+li{border-top:1px solid var(--line)}
+.myr-rsvp #table .t-golf button{display:grid;grid-template-columns:34px minmax(0,1fr) auto 18px;align-items:center;gap:14px;padding:12px 9px;width:100%;border-radius:10px;color:var(--tinta);text-align:left;font:600 16px/1.25 var(--font-sans,system-ui);min-height:64px}
+.myr-rsvp .golf-puesto{width:30px;height:30px;display:grid;place-items:center;border-radius:50%;color:var(--gris);font-size:14px}
+.myr-rsvp [data-golf="1"] .golf-puesto{background:#f7e7b9;color:#795019}
+.myr-rsvp [data-golf="2"] .golf-puesto{background:#e2e9ee;color:#3a526a}
+.myr-rsvp [data-golf="3"] .golf-puesto{background:#f5ded0;color:#864528}
+.myr-rsvp .golf-datos,.myr-rsvp .golf-historial li div{display:grid;gap:3px;overflow-wrap:anywhere}
+.myr-rsvp .t-golf small,.myr-rsvp .golf-historial small{color:var(--gris);font-size:13px;font-weight:500}
+.myr-rsvp .t-golf strong,.myr-rsvp .golf-historial strong{font-size:17px;font-weight:650;white-space:nowrap}
+.myr-rsvp .t-golf .ico{color:var(--vino);width:16px}
+.myr-rsvp #golf-mas{display:block;width:100%;min-height:48px;border-top:1px solid var(--line);color:var(--vino);font-weight:600;font-size:15px}
+.myr-rsvp #golf-mas:after{content:'';display:inline-block;width:6px;height:6px;transform:translateY(-3px) rotate(45deg);border-bottom:2px solid;border-right:2px solid;margin-left:10px}
+.myr-rsvp #table [data-golf]:focus-visible,.myr-rsvp #golf-mas:focus-visible{outline-offset:-3px}
+@media(hover:hover){.myr-rsvp #table .t-golf button:hover,.myr-rsvp #golf-mas:hover{background:var(--papel);color:var(--vino)}}
+#detail:has(.golf-historial){width:min(440px,93%);padding:0;overflow:hidden}
+#detail .stack:has(.golf-historial){display:flex;flex-direction:column;gap:0;max-height:84vh;max-height:min(84dvh,820px);padding:0}
+#detail:has(.golf-historial) .spread{flex:none;background:#faf3e5;padding:12px 16px 0 22px;color:var(--vino)}
+#detail:has(.golf-historial) h2{flex:none;font-size:clamp(21px,6vw,27px);background:#faf3e5;margin:0;padding:0 22px 16px;border-bottom:1px solid var(--line);max-height:27vh;overflow:auto;line-height:1.25;overflow-wrap:anywhere}
+#detail:has(.golf-historial) .x{border:1px solid #dacbb5;border-radius:50%;color:var(--vino);flex:none}
+#detail #golf-cantidad{flex:none;margin:13px 22px 4px;font-size:14px}
+#detail .golf-historial{padding:0 12px 12px;overflow:auto;overscroll-behavior:contain;min-height:0;outline-offset:-3px}
+#detail .golf-historial li{display:flex;justify-content:space-between;gap:6px;padding:12px 10px;margin:0;align-items:center;font-size:15px;line-height:1.25}
+#detail .golf-historial li div+div{text-align:right}
+#detail .golf-historial .golf-mejor{border-radius:10px;background:#f9eecd;box-shadow:inset 0 0 0 1px #dfc48e;border-color:transparent}
+#detail .golf-mejor+li{border-color:transparent}
+#detail .golf-mejor div+div>small{color:#774d15;font-weight:700}
+@container myr-panel (max-width:480px){
+ .myr-rsvp .t-golf{padding-inline:9px}
+ .myr-rsvp #table .t-golf button{padding:11px 0;gap:7px;grid-template-columns:28px minmax(0,1fr) auto 14px;font-size:15px}
+ .myr-rsvp .golf-puesto{width:26px;height:26px;font-size:13px}
+ .myr-rsvp .t-golf strong{font-size:16px}
+ #detail .golf-historial li{font-size:14px;padding:11px 6px}
 }
 `;raiz.append(orden);
  const cambios=document.createElement('button');
