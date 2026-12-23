@@ -8,30 +8,48 @@
  let referencia=null;
  const ahoraMs=()=>referencia?Math.floor(referencia.fecha+(performance.now()-referencia.instante)):Date.now();
  // Las reglas de acceso del invitado admiten hasta diez por consulta.
- // Mientras se construye el índice compuesto, revisar solo empates con
- // el décimo puntaje en páginas del mismo tamaño, sin ampliar el top.
+ // El filtro solo afecta la tabla pública. El historial privado queda intacto.
  async function ranking(fs,coleccion){
+   const huellaExcluida='1505dc0f87fdc72bafe1a5b2c0d62e6127376ee0b5b5cffcfbb42289ee1b091c';
+   const texto=new TextEncoder();
+   async function excluir({nombre}){
+     const alias=nombre.trim().replace(/\s+/g,' ').toLowerCase().normalize('NFC');
+     const digest=await crypto.subtle.digest('SHA-256',texto.encode(alias));
+     return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')===huellaExcluida;
+   }
+   async function visibles(docs){
+     const filas=docs.map(d=>d.data());
+     const ocultas=await Promise.all(filas.map(excluir));
+     return filas.filter((_,i)=>!ocultas[i]);
+   }
    const puntos=fs.orderBy('puntos','desc'),limite=fs.limit(10);
    const pagina=async(...orden)=>(await fs.getDocsFromServer(
      fs.query(coleccion,puntos,...orden,limite)
    )).docs;
+   async function recorrer(...orden){
+     let docs=await pagina(...orden);
+     const mejores=await visibles(docs);
+     for(;;){
+       if(!orden.length)mejores.sort((a,b)=>b.puntos-a.puntos||a.golpes-b.golpes||a.creado.toMillis()-b.creado.toMillis());
+       if(mejores.length>10)mejores.length=10;
+       if(docs.length<10)return mejores;
+       const siguiente=[fs.startAfter(docs[9])];
+       if(mejores.length===10){
+         // Sin índice solo faltan los empates con el décimo puntaje visible.
+         const corte=mejores[9].puntos;
+         if(orden.length||docs[9].data().puntos<corte)return mejores;
+         siguiente.push(fs.endAt(corte));
+       }
+       docs=await pagina(...orden,...siguiente);
+       mejores.push(...await visibles(docs));
+     }
+   }
    try{
-     return (await pagina(fs.orderBy('golpes','asc'),fs.orderBy('creado','asc'))).map(d=>d.data());
+     return await recorrer(fs.orderBy('golpes','asc'),fs.orderBy('creado','asc'));
    }catch(e){
      if(e.code!=='failed-precondition')throw e;
+     return recorrer();
    }
-   let docs=await pagina();
-   const mejores=docs.map(d=>d.data());
-   if(docs.length===10){
-     const corte=mejores[9].puntos;
-     do{
-       docs=await pagina(fs.startAfter(docs[9]),fs.endAt(corte));
-       mejores.push(...docs.map(d=>d.data()));
-       mejores.sort((a,b)=>b.puntos-a.puntos||a.golpes-b.golpes||a.creado.toMillis()-b.creado.toMillis());
-       mejores.length=10;
-     }while(docs.length===10);
-   }
-   return mejores;
  }
  async function cargar(perfil){
    if(!base)base=Promise.all([

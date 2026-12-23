@@ -3,11 +3,15 @@
 // copia aislada, sin cargar el SDK ni autenticar a nadie.
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {createHash,webcrypto}=require('node:crypto');
 const {memoria}=require('./memoria.cjs');
 const fuente=readFileSync(path.resolve(__dirname,'../web/firebase.js'),'utf8');
 const window={};
-vm.runInNewContext(fuente.replace('window.MYRFirebase=', 'window.ranking=ranking;window.MYRFirebase='),
- {location:{hostname:'localhost'},window});
+const huellaPrueba=createHash('sha256').update('ágata prueba').digest('hex');
+const simulada=fuente.replace(/const huellaExcluida='[a-f0-9]{64}'/,"const huellaExcluida='"+huellaPrueba+"'");
+assert(simulada.includes(huellaPrueba),'Falta la huella sintética de la prueba');
+vm.runInNewContext(simulada.replace('window.MYRFirebase=', 'window.ranking=ranking;window.MYRFirebase='),
+ {location:{hostname:'localhost'},window,crypto:webcrypto,TextEncoder});
 
 function simulador(filas,fallo){
  const consultas=[];
@@ -71,4 +75,41 @@ test('Un ranking corto no necesita otra página y un rechazo de permisos no se r
  const denegado=simulador(partidas,'permission-denied');
  await assert.rejects(window.ranking(denegado.fs,'myrGolf'),{code:'permission-denied'});
  assert.equal(denegado.consultas.length,1);
+});
+
+const variantes=['Ágata Prueba','  ÁGATA   prueba ','A\u0301gata\tPRUEBA','ágata\u00a0prueba'];
+const excluidas=Array.from({length:12},(_,i)=>({
+  nombre:variantes[i%variantes.length],puntos:30000-i,golpes:4,creado:i
+}));
+for(const fallo of [undefined,'failed-precondition']){
+ const modo=fallo?'sin índice':'con índice';
+ test('Completa los diez puestos tras varias páginas de alias excluidos '+modo,async()=>{
+   const filas=[...excluidas,...partidas];
+   const {consultas,fs}=simulador(filas,fallo);
+   const resultado=await window.ranking(fs,'myrGolf');
+   assert.deepEqual(resultado.map(p=>p.nombre),esperado);
+   const paginas=consultas.slice(fallo?1:0);
+   assert.equal(paginas.length,fallo?4:3);
+   assert.equal(paginas[1].desde.fila,excluidas[9]);
+   assert(paginas.slice(0,3).every(c=>c.hasta===undefined),'No cortar antes de completar diez visibles');
+   if(fallo)assert.equal(paginas[3].hasta,20000);
+   else assert(paginas.every(c=>c.orden.length===3));
+   filas.push({...excluidas[0],puntos:31000});
+   assert.deepEqual((await window.ranking(fs,'myrGolf')).map(p=>p.nombre),esperado);
+   assert.equal(filas.length,43,'No se borran partidas');
+ });
+ test('Solo excluye el alias exacto, conserva acentos y desempata una página corta '+modo,async()=>{
+   const similares=['Ágata Prueba Sur','Agata Prueba','ÁgataPrueba'].map((nombre,i)=>({
+     nombre,puntos:18000,golpes:8,creado:3-i
+   }));
+   const {fs}=simulador([...excluidas.slice(0,4),...similares],fallo);
+   assert.deepEqual((await window.ranking(fs,'myrGolf')).map(p=>p.nombre),['ÁgataPrueba','Agata Prueba','Ágata Prueba Sur']);
+   assert.equal((await window.ranking(simulador(excluidas,fallo).fs,'myrGolf')).length,0);
+ });
+}
+test('Sin índice se detiene al pasar el puntaje de corte aunque la página esté llena',async()=>{
+ const visibles=Array.from({length:40},(_,i)=>({nombre:'Alias '+i,puntos:24000-i,golpes:7,creado:i}));
+ const {consultas,fs}=simulador([excluidas[0],...visibles],'failed-precondition');
+ assert.deepEqual((await window.ranking(fs,'myrGolf')).map(p=>p.nombre),visibles.slice(0,10).map(p=>p.nombre));
+ assert.equal(consultas.length,3);
 });
