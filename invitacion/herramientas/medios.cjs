@@ -202,8 +202,11 @@ function armar(){
   fs.writeFileSync(temporal,JSON.stringify(indice)+'\n',{flag:'wx'});
   fs.renameSync(temporal,INDICE);
   informe.ahorro_dedupe=binarios-informe.bytes_unicos;
+  // También pueden pedirse bloques del índice anterior desde una pestaña abierta.
+  const reserva=path.join(__dirname,'golf-anterior.json');
+  const anteriores=fs.existsSync(reserva)?JSON.parse(fs.readFileSync(reserva,'utf8')):{};
   for(const n of fs.readdirSync(DESTINO)){
-    if(/^[a-f0-9]{64}\.bin$/.test(n)&&!activos.has(n.slice(0,-4)))fs.unlinkSync(path.join(DESTINO,n));
+    if(/^[a-f0-9]{64}\.bin$/.test(n)&&!activos.has(n.slice(0,-4))&&!Object.hasOwn(anteriores,n))fs.unlinkSync(path.join(DESTINO,n));
   }
   informe.activos=activos.size;
   informe.cifrados_total=[...activos.values()].reduce((s,n)=>s+n,0);

@@ -44,6 +44,7 @@ function memoria(uid = 'idusuario') {
     now: () => Date.now(),
     millis: valor => valor,
     get: async ruta => leer(ruta),
+    async rankingGolf({historial},clasificar){return clasificar(await this.list('myrGolf'),historial);},
     list: async (ruta, top = false) => {
       const prefijo = ruta + '/';
       const filas = [];

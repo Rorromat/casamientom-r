@@ -205,7 +205,7 @@ async function prepararGolf(dir){
   assert.equal(larga.golpes,33);assert.equal(larga.puntos,1050);
   assert.match(await page.locator('#juego [data-res]').innerText(),/33 golpes/);
   await estado('pendiente');assert.equal((await db.list('myrGolf')).length,1);
-  assert.deepEqual(await page.locator('#juego button:visible').allTextContents(),['Jugar de nuevo']);
+  assert.deepEqual(await page.locator('#juego .cancha button:visible').allTextContents(),['Jugar de nuevo']);
   await page.evaluate(()=>dispatchEvent(new Event('online')));await estado('guardado');
   assert((await page.locator('#rkRespuesta').innerText()).includes(ana));
   assert.equal((await db.list('myrGolf')).length,1);
@@ -222,7 +222,7 @@ async function prepararGolf(dir){
   const sinBonos=await page.evaluate(()=>continuarQA());
   await page.locator('#juego dialog#jf-pantalla[open]').waitFor({state:'detached'});
   await page.locator('#juego .otra').waitFor({state:'visible'});
-  assert.deepEqual(await page.locator('#juego button:visible').allTextContents(),['Jugar de nuevo']);
+  assert.deepEqual(await page.locator('#juego .cancha button:visible').allTextContents(),['Jugar de nuevo']);
   console.log('OK guía, cancha ampliada y normal con la misma partida, salida al finalizar y un solo botón de reinicio.');
   assert.equal(sinBonos.puntos,0);assert.equal(sinBonos.golpes,30);
   await estado('guardado');assert.equal(await pendientes(),1);
@@ -237,7 +237,19 @@ async function prepararGolf(dir){
   assert.deepEqual(mixta.hoyos.map(r=>r.base),[10000,2000,0]);
   assert.equal(mixta.puntos,12000);assert.equal(mixta.golpes,12);
   await estado('guardado');
-  assert.equal((await db.list('myrGolf')).length,4);
+  const guardadas=await db.list('myrGolf');
+  assert.equal(guardadas.length,4);
+  assert.match(guardadas[0].jugador,/^[a-f0-9]{64}$/);
+  assert.equal(guardadas[0].jugador,guardadas[2].jugador);
+  assert.equal(guardadas[0].jugador,guardadas[3].jugador);
+  assert.notEqual(guardadas[0].jugador,guardadas[1].jugador);
+  await page.waitForFunction(()=>document.querySelector('.rk-propia .rk-puntos')?.textContent.includes('18.000'));
+  assert.equal(await page.locator('.rk-fila').count(),2);
+  await page.locator('.rk-propia .rk-fila').click();
+  await page.locator('#rkHistorial li').nth(2).waitFor();
+  assert.match(await page.locator('#rkHistorial li.rk-mejor').innerText(),/18\.000/);
+  await page.locator('.rk-cerrar').click();
+  assert.deepEqual(await db.list('myrGolf'),guardadas);
   await abrir('viajes');assert.equal(await page.locator('#rk-nombre').count(),1);
   const canvas=page.locator('#juego .cancha canvas');
   assert.equal(await canvas.getAttribute('tabindex'),'0');

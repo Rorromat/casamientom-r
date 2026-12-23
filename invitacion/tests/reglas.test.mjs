@@ -333,6 +333,79 @@ if (!host) {
     await denegar(leer(visitante,r));
     await denegar(crear(visitante,marcador(randomUUID()),marca()));
   });
+  test('Golf acepta partidas anteriores y una huella de jugador opcional, sin ampliar permisos',async()=>{
+    const jugador=hash('golf:jugador-de-prueba'),r=marcador(randomUUID());
+    const partida=()=>({...marca(),jugador});
+    await denegar(crear(sinSesion,r,partida()));
+    await denegar(crear(visitante,r,partida()));
+    await ok(crear(visitante,credencial('demo-a'),{pase:x.h}));
+    for(const valor of [null,42,{},[jugador],'',aleatorio(16),jugador.slice(1),jugador+'a',
+        jugador.toUpperCase(),'g'+jugador.slice(1)]){
+      await denegar(crear(visitante,r,{...marca(),jugador:valor}));
+    }
+    for(const extra of [{id:'QA-01'},{codigo:aleatorio(16)},{pase:x.h},{puntos:35701},{creado:sdk.Timestamp.fromMillis(1)}]){
+      await denegar(crear(visitante,r,{...partida(),...extra}));
+    }
+    const sinNombre=partida();
+    delete sinNombre.nombre;
+    await denegar(crear(visitante,r,sinNombre));
+    await ok(crear(visitante,marcador(randomUUID()),marca()));
+    await ok(crear(visitante,r,partida()));
+    await ok(crear(visitante,marcador(randomUUID()),partida()));
+    const filtro=sdk.where('jugador','==',jugador);
+    const lista=await ok(listar(visitante,'myrGolf',filtro,sdk.limit(10)));
+    assert.equal(lista.size,2);
+    await denegar(listar(visitante,'myrGolf',filtro,sdk.limit(11)));
+    await denegar(listar(segundo,'myrGolf',filtro,sdk.limit(10)));
+    await denegar(cambiar(visitante,r,{jugador:hash('otra-persona')}));
+    await denegar(quitar(visitante,r));
+    await ok(rotar(admin));
+    await denegar(crear(visitante,marcador(randomUUID()),partida()));
+  });
+  test('El adaptador público pagina el ranking y el historial con el SDK real y mantiene cada documento intacto',async()=>{
+    const {runInNewContext}=await import('node:vm');
+    const {webcrypto}=await import('node:crypto');
+    const {default:{clasificarGolf}}=await import('../web/motor.js');
+    const window={},oculto='Ágata Prueba',huellaPrueba=hash(oculto.toLowerCase());
+    const fuente=readFileSync(new URL('../web/firebase.js',import.meta.url),'utf8');
+    const simulada=fuente.replace(/const huellaExcluida='[a-f0-9]{64}'/,"const huellaExcluida='"+huellaPrueba+"'");
+    assert(simulada.includes(huellaPrueba));
+    runInNewContext(simulada.replace('window.MYRFirebase=', 'window.ranking=(fs,q,o)=>ranking(fs,q,o,clasificarGolf);window.MYRFirebase='),
+      {location:{hostname:'localhost'},window,crypto:webcrypto,TextEncoder,clasificarGolf});
+
+    await ok(crear(visitante,credencial('demo-a'),{pase:x.h}));
+    const jugador=hash('perfil de ensayo'),nombre='Sol Ejemplo';
+    // El récord es anterior a los identificadores. Las rondas más recientes
+    // ya incluyen la huella y algunas llevan el nombre actualizado.
+    const rondas=Array.from({length:24},(_,i)=>({
+      ...marca(),nombre:i===1?'SOL  EJEMPLO':i>=21?'Sol Ejemplo Sur':nombre,
+      puntos:30000-i,...(i<5?{}:{jugador})
+    }));
+    const demas=Array.from({length:13},(_,i)=>({
+      ...marca(),nombre:'Alias de ensayo '+i,jugador:hash('otro '+i),puntos:21000-i
+    }));
+    const datos=[{...marca(),nombre:oculto},...rondas,...demas];
+    for(let i=0;i<datos.length;i+=5){
+      const lote=sdk.writeBatch(visitante);
+      for(const d of datos.slice(i,i+5))lote.set(ref(visitante,marcador(randomUUID())),d);
+      await ok(lote.commit());
+    }
+    const documentos=async()=>(await listar(admin,'myrGolf')).docs.map(d=>[d.id,d.data()]);
+    const antes=await documentos();
+    assert.equal(antes.length,datos.length);
+    const coleccion=sdk.collection(visitante,'myrEventos/ensayo/myrGolf');
+    const consultar=opciones=>window.ranking(sdk,coleccion,opciones);
+    const diez=await consultar();
+    const ampliado=await consultar({cantidad:20});
+    assert.deepEqual(ampliado.map(p=>p.nombre),[nombre,...demas.map(p=>p.nombre)]);
+    assert.deepEqual(diez,ampliado.slice(0,10));
+    assert.equal(diez[0].jugador,jugador);
+    assert.equal(diez[0].puntos,30000);
+    const historial=await consultar({historial:diez[0]});
+    assert.deepEqual(historial.map(p=>p.puntos),rondas.map(p=>p.puntos));
+    assert.equal((await consultar({historial:{nombre:oculto}})).length,0);
+    assert.deepEqual(await documentos(),antes);
+  });
   test('Simulación separada con ambas fechas vencidas aunque el control siga abierto',async()=>{
     await env.cleanup();
     await cargar(fragmento.replaceAll('timestamp.date(2027,','timestamp.date(2000,'));

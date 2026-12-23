@@ -2,7 +2,7 @@
     // con rules_version '2' y esDeLaBoda() ya definida. Ningún comodín superpuesto
     // debe conceder acceso a estas rutas. Todo permiso no indicado queda denegado.
     //
-    // Modelo. Todos los campos son obligatorios, incluso los que admiten null.
+    // Modelo. Salvo indicación contraria, todos los campos son obligatorios, incluso los que admiten null.
     // myrAdmin/llave · llave base64url de 43 caracteres, inmutable.
     // myrControl/evento · abierta bool. La fecha límite se controla por separado.
     // myrPases/{SHA256(token)} · ficha SHA256(id), sobre cifrado base64url de 80
@@ -20,6 +20,7 @@
     // myrRecibos/{id} · uid original y resumen de versión. myrRespuestas/{id}
     // agrega id, pase, guardado, origen y respuesta. Su historial sigue privado.
     // myrGolf/{UUIDv4} · nombre (alias), puntos y golpes enteros, creado (servidor).
+    // jugador opcional: huella SHA-256 hexadecimal en minúsculas. No otorga permisos.
     // La ficha y su historial son privados. No copiar esos datos al pase ni al ranking.
 
     // Cada referencia se resuelve solo en el entorno de su documento.
@@ -350,7 +351,9 @@
           && myrAccesoValido(get(/databases/$(database)/documents/myrEventos/$(entornoMyr)/myrGolfAcceso/$(request.auth.uid)).data);
       }
       function myrPartidaValida(id, d) {
-        return myrUUID(id) && myrCampos(d, ['nombre','puntos','golpes','creado'])
+        let campos = ['nombre','puntos','golpes','creado'];
+        return myrUUID(id)
+          && (myrCampos(d, campos) || (myrCampos(d, campos.concat(['jugador'])) && myrHash(d.jugador)))
           && myrTexto(d.nombre, 2, 120) && d.nombre.matches('^[^<>\\x00-\\x1F\\x7F]+$')
           && d.golpes is int && d.golpes >= 3 && d.golpes <= 9007199254740991
           // Cero en los tres hoyos desde el sexto golpe de cada uno, o reintento de la versión de 12 golpes.

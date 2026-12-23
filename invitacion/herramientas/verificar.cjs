@@ -62,6 +62,13 @@ function verificar(){
    for(const r of doc.ficheros)bloque(r);
    for(const [pos,ini,n] of doc.trozos)ok(doc.ficheros[pos]&&ini>=0&&n>0&&ini+n<=doc.ficheros[pos].n,'Referencias de medios inválidas.');
  }
+ const reserva=path.join(__dirname,'golf-anterior.json');
+ if(fs.existsSync(reserva)){
+   for(const [n,huella] of Object.entries(JSON.parse(leer(reserva)))){
+     ok(ficheros.includes(n)&&sha(fs.readFileSync(path.join(priv,n)))===huella,'Falta un bloque de la versión anterior o cambió su contenido.');
+     usados.add(n);
+   }
+ }
  if(existe)ok(ficheros.length===usados.size,'Hay bloques fuera del índice.');
  return existe;
 }

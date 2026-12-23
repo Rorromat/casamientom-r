@@ -9,39 +9,89 @@
  const ahoraMs=()=>referencia?Math.floor(referencia.fecha+(performance.now()-referencia.instante)):Date.now();
  // Las reglas de acceso del invitado admiten hasta diez por consulta.
  // El filtro solo afecta la tabla pública. El historial privado queda intacto.
- async function ranking(fs,coleccion){
+ const aliasGolf=s=>s.trim().replace(/\s+/g,' ').toLowerCase().normalize('NFC');
+ const grafiasPorSesion=new WeakMap();
+ async function ranking(fs,coleccion,{cantidad=10,historial}={},clasificar){
+   let grafias=grafiasPorSesion.get(fs);
+   if(!grafias)grafiasPorSesion.set(fs,grafias=new Map());
    const huellaExcluida='1505dc0f87fdc72bafe1a5b2c0d62e6127376ee0b5b5cffcfbb42289ee1b091c';
    const texto=new TextEncoder();
    async function excluir({nombre}){
-     const alias=nombre.trim().replace(/\s+/g,' ').toLowerCase().normalize('NFC');
+     const alias=aliasGolf(nombre);
      const digest=await crypto.subtle.digest('SHA-256',texto.encode(alias));
      return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')===huellaExcluida;
    }
    async function visibles(docs){
      const filas=docs.map(d=>d.data());
      const ocultas=await Promise.all(filas.map(excluir));
-     return filas.filter((_,i)=>!ocultas[i]);
+     const publicas=filas.filter((_,i)=>!ocultas[i]);
+     // Firestore compara literalmente. Conservar las grafías que agrupó la tabla
+     // para que el historial incluya también los alias previos a las tarjetas.
+     for(const {nombre} of publicas){
+       const alias=aliasGolf(nombre);
+       if(!grafias.has(alias))grafias.set(alias,new Set());
+       grafias.get(alias).add(nombre);
+     }
+     return publicas;
    }
-   const puntos=fs.orderBy('puntos','desc'),limite=fs.limit(10);
-   const pagina=async(...orden)=>(await fs.getDocsFromServer(
-     fs.query(coleccion,puntos,...orden,limite)
-   )).docs;
-   async function recorrer(...orden){
-     let docs=await pagina(...orden);
-     const mejores=await visibles(docs);
-     for(;;){
-       if(!orden.length)mejores.sort((a,b)=>b.puntos-a.puntos||a.golpes-b.golpes||a.creado.toMillis()-b.creado.toMillis());
-       if(mejores.length>10)mejores.length=10;
-       if(docs.length<10)return mejores;
-       const siguiente=[fs.startAfter(docs[9])];
-       if(mejores.length===10){
-         // Sin índice solo faltan los empates con el décimo puntaje visible.
-         const corte=mejores[9].puntos;
-         if(orden.length||docs[9].data().puntos<corte)return mejores;
-         siguiente.push(fs.endAt(corte));
+   const limite=fs.limit(10);
+   const pagina=async(...orden)=>(await fs.getDocsFromServer(fs.query(coleccion,...orden,limite))).docs;
+   if(historial){
+     // Leer solo las rondas de esta fila. Combinar por documento porque las
+     // consultas por perfil y por nombre se solapan para los enlaces personales.
+     const rondas=new Map();
+     async function reunir(campo,valor){
+       const filtro=fs.where(campo,'==',valor);
+       let docs=await pagina(filtro);
+       while(docs.length){
+         for(const d of docs)rondas.set(d.id,d);
+         if(docs.length<10)break;
+         docs=await pagina(filtro,fs.startAfter(docs[9]));
        }
-       docs=await pagina(...orden,...siguiente);
-       mejores.push(...await visibles(docs));
+     }
+     const nombres=new Set();
+     function porNombre(nombre){
+       const tareas=[];
+       for(const n of [nombre,...grafias.get(aliasGolf(nombre))||[]])if(!nombres.has(n)){
+         nombres.add(n);
+         tareas.push(reunir('nombre',n));
+       }
+       return Promise.all(tareas);
+     }
+     const consultas=[porNombre(historial.nombre)];
+     if(historial.jugador)consultas.push(reunir('jugador',historial.jugador));
+     await Promise.all(consultas);
+     // El récord puede ser anterior al primer resultado identificado, o al cambio de nombre.
+     let jugador=historial.jugador;
+     if(!jugador){
+       const ids=new Set([...rondas.values()].map(d=>d.data().jugador).filter(Boolean));
+       if(ids.size===1){
+         jugador=[...ids][0];
+         await reunir('jugador',jugador);
+       }
+     }
+     if(jugador){
+       const otros=new Set([...rondas.values()].map(d=>d.data()).filter(p=>p.jugador===jugador).map(p=>p.nombre));
+       for(const n of otros)if(!nombres.has(n))await porNombre(n);
+     }
+     return clasificar(await visibles([...rondas.values()]),historial);
+   }
+   async function recorrer(...orden){
+     const puntos=fs.orderBy('puntos','desc');
+     const registros=[];
+     let cursor=[];
+     for(;;){
+       const docs=await pagina(puntos,...orden,...cursor);
+       registros.push(...await visibles(docs));
+       const mejores=clasificar(registros).slice(0,cantidad);
+       if(docs.length<10)return mejores;
+       cursor=[fs.startAfter(docs[9])];
+       if(mejores.length===cantidad){
+         // Sin índice, completar los empates con el último jugador visible.
+         const corte=mejores[cantidad-1].puntos;
+         if(orden.length||docs[9].data().puntos<corte)return mejores;
+         cursor.push(fs.endAt(corte));
+       }
      }
    }
    try{
@@ -101,9 +151,12 @@
        soloPanel();
        return (await fs.getDocsFromServer(fs.collection(db,'invitados'))).docs.map(proyectar);
      },
+     rankingGolf:(opciones,clasificar)=>ranking(fs,fs.collection(db,prefijo+'myrGolf'),opciones,clasificar),
      async list(r,top=false){
        const q=fs.collection(db,prefijo+r);
-       if(top)return ranking(fs,q);
+       // Mantener la firma del motor anterior durante el cambio de versión.
+       if(top&&r==='myrGolf')return ranking(fs,q,{},filas=>filas.slice().sort((a,b)=>
+         b.puntos-a.puntos||a.golpes-b.golpes||a.creado.toMillis()-b.creado.toMillis()));
        return (await fs.getDocsFromServer(q)).docs.map(doc=>doc.data());
      },
      set:(r,d)=>fs.runTransaction(db,async t=>{t.set(ref(r),d)}),

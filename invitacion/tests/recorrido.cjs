@@ -49,6 +49,7 @@ function firebaseSimulado(){
   const almacen={
     uid:sessionStorage.qaUid||(sessionStorage.qaUid=crypto.randomUUID()),now:()=>Date.now(),millis:v=>v,
     modo:'boda',listApp:()=>op('list','invitados'),
+    rankingGolf:async({historial},clasificar)=>clasificar(await op('list','myrGolf'),historial),
     list:(ruta,top=false)=>op('list',ruta,top),
     get:ruta=>op('get',ruta),
     set:(ruta,d)=>op('set',ruta,d),

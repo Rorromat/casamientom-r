@@ -59,6 +59,38 @@
    const envuelto=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf(f)},key,raw(llave));
    return {f,h,sobre:b64([...iv,...new Uint8Array(envuelto)]),externo:{id,nombre,token}};
  }
+ // Las partidas anteriores a la identificación por tarjeta solo llevan el nombre.
+ // Se asocian a un perfil si es el único con ese alias. Ante homónimos, se
+ // conservan en una fila histórica aparte sin atribuirlas a la persona equivocada.
+ const aliasGolf=s=>s.trim().replace(/\s+/g,' ').toLowerCase().normalize('NFC');
+ const tiempoGolf=t=>typeof t==='number'?t:t.toMillis();
+ const porMarca=(x,y)=>y.puntos-x.puntos||x.golpes-y.golpes||tiempoGolf(x.creado)-tiempoGolf(y.creado);
+ function clasificarGolf(partidas,historial){
+   const perfiles=new Map(),grupos=new Map();
+   for(const p of partidas)if(p.jugador){
+     const alias=aliasGolf(p.nombre);
+     if(!perfiles.has(alias))perfiles.set(alias,p.jugador);
+     else if(perfiles.get(alias)!==p.jugador)perfiles.set(alias,null);
+   }
+   for(const p of partidas){
+     const alias=aliasGolf(p.nombre);
+     const jugador=p.jugador||perfiles.get(alias);
+     const clave=jugador||'alias:'+alias;
+     let grupo=grupos.get(clave);
+     if(!grupo){
+       grupo={mejor:p,jugador,vueltas:[]};
+       grupos.set(clave,grupo);
+     }
+     if(porMarca(p,grupo.mejor)<0)grupo.mejor=p;
+     if(historial)grupo.vueltas.push(p);
+   }
+   if(historial){
+     const alias=aliasGolf(historial.nombre);
+     const clave=historial.jugador||perfiles.get(alias)||'alias:'+alias;
+     return (grupos.get(clave)?.vueltas||[]).sort(porMarca);
+   }
+   return [...grupos.values()].map(({mejor,jugador})=>jugador?{...mejor,jugador}:mejor).sort(porMarca);
+ }
  function crearMYR(a){
    const boda=a.modo==='boda',legacy=a.modo==null;
    const ahora=()=>boda&&typeof a.ahoraMs==='function'?a.ahoraMs():Date.now();
@@ -327,11 +359,26 @@
      }
      return {...r,formato:legacy?'MYR-1':'MYR-2',exportado,partidas:await golfLista(false)};
    }
+   async function leerGolf(b){
+     const cantidad=b.cantidad??10;
+     exigir(Number.isSafeInteger(cantidad)&&cantidad>0);
+     const historial=b.historial;
+     if(historial){
+       texto(historial.nombre,2,120);
+       exigir(!historial.jugador||/^[a-f0-9]{64}$/.test(historial.jugador));
+     }
+     const filas=a.rankingGolf?await a.rankingGolf({cantidad,historial},clasificarGolf)
+       :clasificarGolf(await a.list('myrGolf',true),historial);
+     const partidas=(historial?filas:filas.slice(0,cantidad)).map(({nombre,puntos,golpes,creado,jugador})=>
+       ({nombre,puntos,golpes,creado:Math.trunc(a.millis(creado)),...(!historial&&jugador?{jugador}:{})}));
+     return {ok:true,partidas};
+   }
    async function golf(b,h){
      const guardar=b.accion==='golf_guardar';
-     const {puntos,golpes,intento}=b;
+     const {puntos,golpes,intento,jugador}=b;
      let nombre;
      if(guardar){
+       exigir(jugador===undefined||typeof jugador==='string'&&/^[a-f0-9]{64}$/.test(jugador));
        exigir(uuid.test(intento)&&Number.isSafeInteger(golpes)&&golpes>=3);
        // Todos los golpes extra pueden ser de un solo hoyo. Al sexto su base ya vale cero.
        const maximo=35700-2000*Math.min(5,golpes-3);
@@ -342,13 +389,13 @@
      const p=await a.get(pase(h));exigir(p,'enlace');
      if(!legacy)verificarPase(p,await ficha(general));
      await acreditar(h);
-     if(!guardar)return {ok:true,partidas:await golfLista(true)};
+     if(!guardar)return leerGolf(b);
      const ref='myrGolf/'+intento;
      await a.tx(async t=>{
        const previa=await t.get(ref);
-       if(previa){exigir(previa.nombre===nombre&&previa.puntos===puntos&&previa.golpes===golpes,'intento_reutilizado');return}
+       if(previa){exigir(previa.nombre===nombre&&previa.puntos===puntos&&previa.golpes===golpes&&(!previa.jugador||previa.jugador===jugador),'intento_reutilizado');return}
        exigir(ahora()<Date.parse('2027-03-07T00:00:00-03:00'),'cerrada');
-       t.set(ref,{nombre,puntos,golpes,creado:a.now()});
+       t.set(ref,{nombre,puntos,golpes,creado:a.now(),...(jugador?{jugador}:{})});
      });
      // La transacción ya fue confirmada. La hora solo mejora la indicación del puesto.
      try{return {ok:true,creado:a.millis((await a.get(ref)).creado)}}
@@ -388,5 +435,6 @@
    return Object.freeze({desbloquear,admin:b=>informe(()=>administrar(b),true),enviar:b=>informe(()=>invitado(b),false),
      comun:(b,id,personal)=>informe(()=>comun(b,id,personal),false)});
  }
+ if(typeof module==='object'&&module.exports)module.exports={clasificarGolf};
  globalThis.crearMYR=crearMYR;
 })();

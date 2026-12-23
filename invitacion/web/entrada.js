@@ -42,7 +42,18 @@
  async function respuestas(motor,uid){
    if(personal){
      const acciones=window.MYRPersonal.respuestas(motor,personal);
-     return {enviar:b=>['estado','guardar'].includes(b.accion)?acciones.enviar(b):motor.enviar(b)};
+     // Un identificador de juego independiente de los códigos de respuesta y del récord local.
+     const jugador=hex(new Uint8Array(await crypto.subtle.digest('SHA-256',
+       new TextEncoder().encode('myr:ranking:v1:'+personal.id))));
+     return {async enviar(b){
+       if(['estado','guardar'].includes(b.accion))return acciones.enviar(b);
+       if(b.accion==='golf_guardar')return motor.enviar({...b,jugador});
+       const r=await motor.enviar(b);
+       if(r.ok&&b.accion==='golf_leer'&&!b.historial){
+         for(const fila of r.partidas)if(fila.jugador===jugador)fila.propio=true;
+       }
+       return r;
+     }};
    }
    const datos=new TextEncoder().encode(JSON.stringify([uid,clave]));
    const registro='myr:rsvp:'+hex(new Uint8Array(await crypto.subtle.digest('SHA-256',datos)));

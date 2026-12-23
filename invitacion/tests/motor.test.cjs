@@ -239,6 +239,45 @@ test('El ranking publica diez alias, evita partidas duplicadas y conserva todas 
   rechazado(await enviar({accion:'golf_leer', token}));
 });
 
+test('La consulta pública agrupa perfiles sin perder rondas en el historial ni en el respaldo',async()=>{
+  const {enviar,admin,token,otro}=await preparar();
+  const jugador='a'.repeat(64),homonimo='b'.repeat(64),nombre='Jugador de ensayo';
+  const partida={accion:'golf_guardar',token,nombre,jugador,puntos:22000,golpes:5,intento:randomUUID()};
+  const leer=async opciones=>valido(await enviar({accion:'golf_leer',token:otro,...opciones})).partidas;
+  const guardar=async cambios=>{
+    reloj++;
+    return valido(await enviar({...partida,intento:randomUUID(),...cambios}));
+  };
+  const primera=valido(await enviar(partida));
+  assert.equal(valido(await enviar(partida)).creado,primera.creado);
+  rechazado(await enviar({...partida,jugador:homonimo}),'intento_reutilizado');
+  for(const id of ['a'.repeat(63),'A'.repeat(64),null,123]){
+    rechazado(await enviar({...partida,jugador:id,intento:randomUUID()}),'invalida');
+  }
+  const mejor=await guardar({golpes:4});
+  await guardar({golpes:4});
+  for(let i=0;i<11;i++)await guardar({puntos:18000+i});
+  await guardar({jugador:homonimo,puntos:21000});
+  await guardar({jugador:undefined,puntos:20000});
+  for(let i=0;i<12;i++)await guardar({jugador:undefined,nombre:'Otra persona '+i,puntos:9000-i});
+  const diez=await leer(),todas=await leer({cantidad:30});
+  assert.equal(diez.length,10);
+  assert.equal(todas.length,15);
+  assert.deepEqual(diez,todas.slice(0,10));
+  assert.deepEqual(todas.slice(0,3).map(r=>[r.jugador,r.puntos]),[[jugador,22000],[homonimo,21000],[undefined,20000]]);
+  assert.equal(todas[0].creado,mejor.creado);
+  const vueltas=await leer({historial:{nombre,jugador},cantidad:1});
+  assert.equal(vueltas.length,14);
+  assert(vueltas.every(r=>!('jugador' in r)));
+  assert.deepEqual(vueltas.slice(0,3).map(r=>r.golpes),[4,4,5]);
+  assert.equal(vueltas[0].creado,mejor.creado);
+  assert.deepEqual((await leer({historial:{nombre,jugador:homonimo}})).map(r=>r.puntos),[21000]);
+  assert.deepEqual((await leer({historial:{nombre}})).map(r=>r.puntos),[20000]);
+  assert.equal(valido(await admin({accion:'respaldo'})).partidas.length,28);
+  rechazado(await enviar({accion:'golf_leer',token,cantidad:0}),'invalida');
+  rechazado(await enviar({accion:'golf_leer',token,historial:{nombre,jugador:'invalido'}}),'invalida');
+});
+
 test('Golf sin tope de golpes, con base independiente por hoyo y reintentos de la versión anterior',async()=>{
   const {enviar,token}=await preparar();
   const guardar=(golpes,puntos)=>enviar({accion:'golf_guardar',token,intento:randomUUID(),nombre:'Prueba',golpes,puntos});
