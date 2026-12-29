@@ -1669,13 +1669,17 @@ function renderInv(){
     if(fGrupo&&(g.grupo||'Sin grupo')!==fGrupo)return false;
     if(q&&(g.nombre+' '+g.grupo).toLowerCase().indexOf(q)<0)return false;
     return true;
-  }).sort(function(a,b){return a.nombre.localeCompare(b.nombre,'es')});
+  });
+  // Con el filtro Sí o No: por hora de respuesta, la más reciente arriba.
+  var porHora=window.RsvpApp&&RsvpApp.orden?RsvpApp.orden():null;
+  arr.sort(porHora||function(a,b){return a.nombre.localeCompare(b.nombre,'es')});
 
   var h=arr.map(function(g){
+    var detalle=porHora&&RsvpApp.respondio(g)||estadoInv(g);
     return '<div class="item">'+whoTag(g.origen,true)+
       '<button class="main" data-edit="invitados" data-id="'+g.id+'">'+
         '<span class="nm">'+nombre(g.nombre)+'</span>'+
-        '<span class="sb">'+esc(g.grupo||'Sin grupo')+' · '+estadoInv(g)+'</span>'+
+        '<span class="sb">'+esc(g.grupo||'Sin grupo')+' · '+esc(detalle)+'</span>'+
       (window.RsvpApp?RsvpApp.estado(g):'')+
       '</button>'+sobreBtn(g)+(window.RsvpApp?RsvpApp.sello(g):'')+'</div>';
   }).join('');

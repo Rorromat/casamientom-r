@@ -490,6 +490,9 @@ const finalState=g=>{
  const p=assigned.get(g.id);
  return current(p)?vote(p):'wait'
 };
+// Filtrando Sí o No, los invitados van por hora de respuesta: la más reciente arriba.
+const respondido=g=>{const p=assigned.get(g.id);return current(p)&&Date.parse(p.guardado)||0};
+const porHora=f=>f==='yes'||f==='no'?guests.slice().sort((a,b)=>respondido(b)-respondido(a)||a.nombre.localeCompare(b.nombre,'es')):guests;
 const matchText=(value,q)=>normalized(q).split(' ').every(word=>value.includes(word));
 const guestText=g=>g?[g.nombre,g.grupo,g.origen,g.id].join(' '):'';
 const group=g=>[g.grupo,g.origen].filter(Boolean).join(' · ');
@@ -667,7 +670,7 @@ function rows(vista=tab,filtro=filter,consulta=search){
    return {heads,csvHeads,lines};
  }
  if(tab==='enlaces'){
-   for(const g of guests){
+   for(const g of porHora(filter)){
      const state=finalState(g);
      if(filter!=='all'&&filter!==state)continue;
      if(!matchText(normalized(guestText(g)),search))continue;
@@ -680,7 +683,7 @@ function rows(vista=tab,filtro=filter,consulta=search){
    return {heads,csvHeads,lines}
  }
  if(tab==='roster'){
-   for(const g of guests){
+   for(const g of porHora(filter)){
      const p=assigned.get(g.id),state=finalState(g);
      if(filter==='verbal'?!g.dePalabra:filter!=='all'&&filter!==state)continue;
      if(!matchText(normalized([guestText(g),p&&written(p),p?.recibo].join(' ')),search))continue;
@@ -1252,7 +1255,7 @@ function resumen(c,d,desdePanel=false){
    if(v)mapa.set(v.appId,{revisar:true});
    continue
   }
-  mapa.set(v.appId,{nombre:nombres.get(v.appId),asiste:p.respuesta.asiste});
+  mapa.set(v.appId,{nombre:nombres.get(v.appId),asiste:p.respuesta.asiste,cuando:Date.parse(p.guardado)||0});
  }
  marcas=mapa;c.pendientes=pendientes;
  c.plazo=Date.now()>=Date.parse(d.cierre)?'Cerradas':d.abierta?'Abiertas':'En pausa';
@@ -1301,6 +1304,28 @@ function ficha(g){
  if(v==='private')return '<p class="myr-ayuda">Entrá con Google para ver la asistencia final.</p>';
  const leyenda={yes:'Confirmó que viene',no:'No asiste',review:'Revisar vínculo',wait:'Pendiente de respuesta vinculada'}[v];
  return '<div class="myr-ayuda">Invitación · <b>'+leyenda+'</b></div>';
+}
+// Con el filtro Sí o No, la lista va por hora de respuesta: la más reciente arriba.
+const zonaAR={timeZone:'America/Argentina/Buenos_Aires'};
+const diaAR=new Intl.DateTimeFormat('es-AR',{...zonaAR,day:'numeric',month:'long'});
+const horaAR=new Intl.DateTimeFormat('es-AR',{...zonaAR,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const claveAR=new Intl.DateTimeFormat('en-CA',zonaAR);
+function cuando(g){
+ const v=valor(g);
+ return v==='yes'||v==='no'?marcas.get(g.id).cuando||0:0;
+}
+function orden(){
+ const f=elem('fAsiste').value;
+ if(!marcas||!ctx?.ok||(f!=='yes'&&f!=='no'))return null;
+ return (a,b)=>cuando(b)-cuando(a)||String(a.nombre).localeCompare(String(b.nombre),'es');
+}
+function respondio(g){
+ const t=cuando(g);
+ if(!t)return '';
+ const d=new Date(t),ahora=new Date(),ayer=new Date(ahora.getTime()-864e5);
+ const k=claveAR.format(d);
+ const cuandoTexto=k===claveAR.format(ahora)?'hoy':k===claveAR.format(ayer)?'ayer':'el '+diaAR.format(d);
+ return (valor(g)==='yes'?'Confirmó ':'Dijo que no ')+cuandoTexto+' a las '+horaAR.format(d);
 }
 function filtrar(g){
  const v=valor(g),f=elem('fAsiste').value;
@@ -1492,5 +1517,5 @@ function iniciar(){
    if(detalle&&panel)panel.verInvitado(detalle.dataset.detalleMyr);
  });
 }
-window.RsvpApp=Object.freeze({iniciar,google,sesion,vista:vistaRsvp,padron,estado,totales,lista,filtrar,ficha,sello});
+window.RsvpApp=Object.freeze({iniciar,google,sesion,vista:vistaRsvp,padron,estado,totales,lista,filtrar,orden,respondio,ficha,sello});
 })();
