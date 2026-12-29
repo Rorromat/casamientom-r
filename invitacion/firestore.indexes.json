@@ -1,0 +1,23 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "myrGolf",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "puntos",
+          "order": "DESCENDING"
+        },
+        {
+          "fieldPath": "golpes",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "creado",
+          "order": "ASCENDING"
+        }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

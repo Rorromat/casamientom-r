@@ -1,0 +1,16 @@
+/* Par Avion — texturas de correspondencia. Tokens de fondo reutilizables. */
+:root{
+  --tex-grain:url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScxODAnIGhlaWdodD0nMTgwJz48ZmlsdGVyIGlkPSduJz48ZmVUdXJidWxlbmNlIHR5cGU9J2ZyYWN0YWxOb2lzZScgYmFzZUZyZXF1ZW5jeT0nLjg1JyBudW1PY3RhdmVzPSczJy8+PC9maWx0ZXI+PHJlY3Qgd2lkdGg9JzE4MCcgaGVpZ2h0PScxODAnIGZpbHRlcj0ndXJsKCNuKScgb3BhY2l0eT0nLjA1NScvPjwvc3ZnPg==");/* @kind other */
+  /* Borde de sobre aéreo: vino · papel · tinta · papel */
+  --tex-airmail:repeating-linear-gradient(-45deg,var(--vino-700) 0 9px,transparent 9px 16px,var(--tinta-800) 16px 25px,transparent 25px 32px);/* @kind other */
+  --tex-airmail-soft:repeating-linear-gradient(-45deg,var(--rubor-300) 0 9px,transparent 9px 16px,var(--celeste-300) 16px 25px,transparent 25px 32px);/* @kind other */
+  /* Perforado de estampilla (usar como mask) */
+  /* requires padding ≥ 6px on the element: holes live on the border edge only */
+  --mask-perf:radial-gradient(circle at 5px 5px,transparent 3.3px,#000 3.7px) -5px -5px/10px 10px round,linear-gradient(#000 0 0) content-box;/* @kind other */
+  /* Ticket con muescas laterales (usar como mask) */
+  --mask-ticket:radial-gradient(circle at 0 50%,transparent 10px,#000 10.5px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 10px,#000 10.5px) right/51% 100% no-repeat;/* @kind other */
+  /* Papel rayado de cuaderno */
+  --tex-ruled:repeating-linear-gradient(180deg,transparent 0 27px,rgba(47,81,131,.12) 27px 28px);/* @kind other */
+  /* Línea de corte */
+  --tex-tear:repeating-linear-gradient(90deg,var(--border-soft) 0 6px,transparent 6px 11px);/* @kind other */
+}

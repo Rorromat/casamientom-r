@@ -1,0 +1,8 @@
+/privado/
+firebase-debug*.log
+*.sqlite*
+*.csv
+node_modules/
+*.json.bak
+.firebaserc
+.firebase/

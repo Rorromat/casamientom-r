@@ -1,0 +1,51 @@
+/* Paleta del ramo: vino (burgundy), tinta (navy), celeste (dusty blue), rubor (powder pink), papel (white/cream). */
+:root{
+  /* Vino — burgundy / lacre */
+  --vino-950:#33091a;--vino-900:#4e1226;--vino-800:#651a30;--vino-700:#7a1f38;--vino-600:#8f3049;--vino-500:#9e4a63;--vino-300:#c98a9b;--vino-100:#f1dde2;
+  /* Tinta — navy */
+  --tinta-950:#101c38;--tinta-900:#182a52;--tinta-800:#22386a;--tinta-700:#2f5183;--tinta-600:#3d5c96;--tinta-400:#6f86b3;
+  /* Celeste — dusty blue */
+  --celeste-500:#8ea7c8;--celeste-400:#a9bdd8;--celeste-300:#cddcec;--celeste-100:#eaf1f9;
+  /* Rubor — powder pink */
+  --rubor-500:#d9919d;--rubor-400:#e6aab3;--rubor-300:#f0c8cd;--rubor-100:#fbe9eb;
+  /* Papel — creams */
+  --papel-0:#ffffff;--papel-50:#fffdf8;--papel-100:#fdf6e9;--papel-200:#f6efe4;--papel-300:#f2e9db;--papel-400:#e8dcc8;--papel-600:#cbb99c;
+
+  /* Ink alphas (tinta-800 based) */
+  --ink-100:#22386a;--ink-80:rgba(34,56,106,.82);--ink-60:rgba(34,56,106,.62);--ink-40:rgba(34,56,106,.42);
+  --ink-14:rgba(34,56,106,.14);--ink-08:rgba(34,56,106,.08);--ink-04:rgba(34,56,106,.04);
+  --vino-a12:rgba(122,31,56,.12);--vino-a20:rgba(122,31,56,.20);--vino-a30:rgba(122,31,56,.30);
+
+  /* ── Semantic aliases ── */
+  --bg-app:var(--papel-200);
+  --surface-card:var(--papel-50);
+  --surface-sunken:var(--papel-300);
+  --surface-paper:var(--papel-100);
+  --surface-envelope:#efe3cf;
+  --surface-inverse:var(--tinta-800);
+  --text-strong:var(--ink-100);
+  --text-body:var(--ink-80);
+  --text-muted:var(--ink-60);
+  --text-faint:var(--ink-40);
+  --text-on-accent:#ffffff;
+  --text-accent:var(--vino-700);
+  --border-hair:var(--ink-08);
+  --border-soft:var(--ink-14);
+  --border-strong:rgba(34,56,106,.26);
+  --accent:var(--vino-700);
+  --accent-press:var(--vino-800);
+  --accent-ink:var(--vino-900);
+  --accent-soft:var(--vino-a12);
+  --accent-line:var(--vino-a30);
+  --focus-ring:0 0 0 3px var(--vino-a20);
+  /* Estados */
+  --status-done:var(--tinta-600);--status-done-soft:rgba(61,92,150,.14);
+  --status-pending:var(--ink-60);--status-pending-soft:var(--ink-08);
+  --status-reserved:var(--vino-900);--status-reserved-soft:var(--vino-a12);
+  --status-warn:var(--vino-500);--status-warn-soft:var(--rubor-100);
+  /* De quién es (Mili / Ro) */
+  --mili:var(--vino-700);--mili-soft:var(--rubor-100);
+  --ro:var(--tinta-700);--ro-soft:var(--celeste-100);
+  /* Tape */
+  --tape-blue:rgba(205,220,236,.72);--tape-pink:rgba(240,200,205,.72);
+}
